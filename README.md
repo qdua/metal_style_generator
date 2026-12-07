@@ -4,6 +4,23 @@
 
 Усе, що створює скрипт, — звичайні векторні об'єкти Illustrator: їх можна редагувати, масштабувати без втрати якості, друкувати та експортувати.
 
+## Взірці робіт
+
+<p align="center">
+  <a href="example/diploma-gold.png"><img src="example/diploma-gold.png" width="32%" alt="Диплом — золото, розетки в кутах"></a>
+  <a href="example/certificate-chrome.png"><img src="example/certificate-chrome.png" width="32%" alt="Сертифікат — хром, ромби в кутах"></a>
+  <a href="example/thanks-bronze.png"><img src="example/thanks-bronze.png" width="32%" alt="Подяка — бронза, заокруглена рамка"></a>
+</p>
+<p align="center">
+  <b>Диплом</b> — золото, розетки в кутах ·
+  <b>Сертифікат</b> — хром, ромби в кутах ·
+  <b>Подяка</b> — бронза, заокруглена рамка
+</p>
+
+Повнорозмірні PNG — у папці [`example/`](example/).
+
+## Інші варіанти
+
 | Класичне золото | Хром (CMYK) |
 |---|---|
 | ![Класичне золото](docs/examples/gold-classic.jpg) | ![Хром](docs/examples/chrome-cmyk.jpg) |
@@ -144,7 +161,8 @@ C:\Program Files\Adobe\Adobe Illustrator 2026\Presets\<мова>\Scripts\
 
 ```
 Metal_Style_Generator_v3_0.jsx   — скрипт
-docs/examples/                   — приклади результату
+example/                         — взірці робіт (диплом, сертифікат, подяка) у PNG
+docs/examples/                   — приклади варіантів для README
 README.md
 ```
 
