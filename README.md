@@ -64,11 +64,11 @@
 
 ### Варіант 1 — у меню Illustrator (рекомендовано)
 
-Скопіюйте `Metal_Style_Generator_v3_0.jsx` у папку скриптів Illustrator і перезапустіть програму. Скрипт з'явиться в меню **File → Scripts → Metal Style Generator**.
+Скопіюйте `Metal_Style_Generator.jsx` у папку скриптів Illustrator і перезапустіть програму. Скрипт з'явиться в меню **File → Scripts → Metal Style Generator**.
 
 **macOS** (у Терміналі; попросить пароль адміністратора):
 ```bash
-sudo cp "Metal_Style_Generator_v3_0.jsx" \
+sudo cp "Metal_Style_Generator.jsx" \
   "/Applications/Adobe Illustrator 2026/Presets.localized/en_GB/Scripts/Metal Style Generator.jsx"
 ```
 > Назва мовної папки (`en_GB`, `en_US`, `uk_UA`…) залежить від мови вашого Illustrator — подивіться, яка є в `Presets.localized/`.
@@ -82,7 +82,7 @@ C:\Program Files\Adobe\Adobe Illustrator 2026\Presets\<мова>\Scripts\
 
 ### Варіант 2 — без встановлення
 
-**File → Scripts → Other Script…** (⌘F12 / Ctrl+F12) → виберіть `Metal_Style_Generator_v3_0.jsx`.
+**File → Scripts → Other Script…** (⌘F12 / Ctrl+F12) → виберіть `Metal_Style_Generator.jsx`.
 
 ### Гаряча клавіша (необов'язково)
 
@@ -150,7 +150,7 @@ C:\Program Files\Adobe\Adobe Illustrator 2026\Presets\<мова>\Scripts\
 ## Структура репозиторію
 
 ```
-Metal_Style_Generator_v3_0.jsx   — скрипт
+Metal_Style_Generator.jsx        — скрипт
 example/                         — взірці робіт (диплом, сертифікат, подяка) у PNG
 README.md
 ```
