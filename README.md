@@ -19,16 +19,6 @@
 
 Повнорозмірні PNG — у папці [`example/`](example/).
 
-## Інші варіанти
-
-| Класичне золото | Хром (CMYK) |
-|---|---|
-| ![Класичне золото](docs/examples/gold-classic.jpg) | ![Хром](docs/examples/chrome-cmyk.jpg) |
-| **Античне золото, розетки в кутах** | **Бронза, ромби в кутах** |
-| ![Античне золото](docs/examples/antique-gold-rosettes.jpg) | ![Бронза](docs/examples/bronze-diamonds.jpg) |
-| **Яскраве золото, заокруглена рамка** | **Шар під фольгу (форма для тиснення)** |
-| ![Яскраве золото](docs/examples/bright-gold-rounded.jpg) | ![Фольга](docs/examples/foil-layer.jpg) |
-
 ---
 
 ## Можливості
@@ -162,7 +152,6 @@ C:\Program Files\Adobe\Adobe Illustrator 2026\Presets\<мова>\Scripts\
 ```
 Metal_Style_Generator_v3_0.jsx   — скрипт
 example/                         — взірці робіт (диплом, сертифікат, подяка) у PNG
-docs/examples/                   — приклади варіантів для README
 README.md
 ```
 
