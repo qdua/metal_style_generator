@@ -718,9 +718,15 @@
 
     function init() {
         I18N.translateDOM(document.body);
-        var ls = $("lang");
-        ls.value = I18N.lang;
-        ls.addEventListener("change", function () { I18N.setLang(ls.value); location.reload(); });
+        // Перемикач мови UA | EN (кнопки, а не список: список у низу панелі обрізається).
+        Array.prototype.forEach.call($("lang").children, function (b) {
+            b.classList.toggle("active", b.dataset.lang === I18N.lang);
+            b.addEventListener("click", function () {
+                if (b.dataset.lang === I18N.lang) return;
+                I18N.setLang(b.dataset.lang);
+                location.reload();
+            });
+        });
         applyTheme();
         if (!CEP.available) {
             var D = DEMO_INFO;

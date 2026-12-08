@@ -304,7 +304,7 @@ body.light {
   cursor: pointer;
 }
 .credit a:hover { text-decoration: underline; }
-.credit select { width: auto; height: 20px; font-size: 11px; padding: 0 4px; }
+.seg.lang button { height: 20px; padding: 0 9px; font-size: 10px; font-weight: 600; flex: none; }
 
 /* ---------- Власний діалог (замість системних prompt / confirm) ---------- */
 .modal {
