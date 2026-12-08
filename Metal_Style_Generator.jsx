@@ -27,13 +27,241 @@
     var VERSION = "3.0";
     var TAG = "MSG3:";
     var PREFIX = "Metal Style — ";
+    var AUTHOR_URL = "https://sparklingman.com";
 
-    if (app.documents.length === 0) {
-        alert("Відкрийте або створіть документ Illustrator перед запуском скрипту.");
+    // Відкрити посилання в браузері за замовчуванням (через тимчасовий ярлик).
+    function openURL(url) {
+        try {
+            var mac = $.os.toLowerCase().indexOf("mac") >= 0;
+            var f = new File(Folder.temp.fsName + "/MetalStyleGenerator-link" + (mac ? ".webloc" : ".url"));
+            f.encoding = "UTF-8";
+            f.open("w");
+            if (mac) {
+                f.write('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" ' +
+                    '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>URL</key><string>' +
+                    url + '</string></dict></plist>\n');
+            } else {
+                f.write("[InternetShortcut]\r\nURL=" + url + "\r\n");
+            }
+            f.close();
+            f.execute();
+        } catch (e) {
+            alert(url);
+        }
+    }
+
+    // ==================================================================
+    // Мова інтерфейсу: українська (основна) / English
+    // ==================================================================
+
+    var LANG = "uk";
+    var LANGS = [["uk", "Українська"], ["en", "English"]];
+    var EN = {
+        " (потрібно, напр., #6A2C91).": " (expected e.g. #6A2C91).",
+        " (рядок ": " (line ",
+        " з ": " of ",
+        " кути доступні лише для прямокутника.": " corners are only available for rectangles.",
+        "A3 — 297 × 420 мм": "A3 — 297 × 420 mm",
+        "A4 — 210 × 297 мм": "A4 — 210 × 297 mm",
+        "A5 — 148 × 210 мм": "A5 — 148 × 210 mm",
+        "A6 — 105 × 148 мм": "A6 — 105 × 148 mm",
+        "DL — 99 × 210 мм": "DL — 99 × 210 mm",
+        "Квадрат 150 × 150 мм": "Square 150 × 150 mm",
+        "Квадрат 200 × 200 мм": "Square 200 × 200 mm",
+        "Коло 100 мм": "Circle 100 mm",
+        "Коло 150 мм": "Circle 150 mm",
+        "CMYK (кольори конвертуються для друку)": "CMYK (colours are converted for print)",
+        "\" не знайдено.": "\" was not found.",
+        "Шрифт \"": "Font \"",
+        "Не вдалося створити маску обрізки для \"": "Could not create a clipping mask for \"",
+        "Не вдалося експортувати PNG:\n": "Could not export PNG:\n",
+        "Помилка під час генерації:\n": "Generation error:\n",
+        "Автокернінг": "Auto-kerning",
+        "Активний шар заблоковано або приховано. Оберіть інший шар.": "The active layer is locked or hidden. Choose another layer.",
+        "Античне золото": "Antique gold",
+        "Багатокутник": "Polygon",
+        "Без фону": "No background",
+        "Бордо": "Burgundy",
+        "Бронза": "Bronze",
+        "Введіть колір у форматі #RRGGBB, напр. #6A2C91.": "Enter a colour as #RRGGBB, e.g. #6A2C91.",
+        "Введіть хоча б один рядок тексту.": "Enter at least one line of text.",
+        "Вершини:": "Vertices:",
+        "Видалити": "Delete",
+        "Видалити пресет «": "Delete preset «",
+        "Виділений текст у документі (": "Selected text in the document (",
+        "Висота рамки: 20–5000 мм.": "Frame height: 20–5000 mm.",
+        "Висота, мм:": "Height, mm:",
+        "Власна форма і розмір": "Custom shape and size",
+        "Власний": "Custom",
+        "Власний (форма й розмір рамки)": "Custom (frame shape and size)",
+        "Всередині рамки": "Inside the frame",
+        "Вся монтажна область": "Whole artboard",
+        "Відблиски": "Glints",
+        "Відкрийте або створіть документ Illustrator перед запуском скрипту.": "Open or create an Illustrator document before running the script.",
+        "Відступ від краю, pt:": "Edge margin, pt:",
+        "Відступ ≥ 0.": "Margin ≥ 0.",
+        "Градієнт": "Gradient",
+        "Грамота": "Certificate of Merit",
+        "Графіт": "Graphite",
+        "Декоративні елементи стануть зверху, знизу, ліворуч і праворуч.": "Ornaments are placed at the top, bottom, left and right.",
+        "Декоративні елементи стануть на вершини; «Заокруглені» і «Скошені» — лише для прямокутника.": "Ornaments are placed on the vertices; «Rounded» and «Chamfered» are for rectangles only.",
+        "Джерело:": "Source:",
+        "Диплом A4": "Diploma A4",
+        "Для друку краще CMYK-документ: File > Document Color Mode > CMYK.": "For print, use a CMYK document: File > Document Color Mode > CMYK.",
+        "Друк і вивід": "Print & output",
+        "Елементи:": "Ornaments:",
+        "За монтажною областю": "Fit to artboard",
+        "Закрити": "Close",
+        "Замінювати результат попереднього запуску": "Replace the result of the previous run",
+        "Заокруглені": "Rounded",
+        "Застосувати": "Apply",
+        "Зберегти PNG із прозорим фоном": "Save PNG with transparent background",
+        "Зберегти редагований текст": "Keep editable text",
+        "Зберегти як…": "Save as…",
+        "Згори вниз": "Top to bottom",
+        "Зліва направо": "Left to right",
+        "Квадрати": "Squares",
+        "Класичне золото": "Classic gold",
+        "Коло / овал": "Circle / oval",
+        "Кольори": "Colours",
+        "Колір": "Colour",
+        "Колір 1 фону має бути у форматі #RRGGBB.": "Background colour 1 must be #RRGGBB.",
+        "Колір 1:": "Colour 1:",
+        "Колір 2 фону має бути у форматі #RRGGBB.": "Background colour 2 must be #RRGGBB.",
+        "Колір 2:": "Colour 2:",
+        "Колірний режим документа: ": "Document colour mode: ",
+        "Королівський пурпур": "Royal purple",
+        "Кути:": "Corners:",
+        "Кількість сторін: 3–24.": "Number of sides: 3–24.",
+        "Метал:": "Metal:",
+        "Міжряддя має бути числом ≥ 0.": "Line gap must be a number ≥ 0.",
+        "Міжряддя, pt:": "Line gap, pt:",
+        "Мій пресет": "My preset",
+        "Назва пресету:": "Preset name:",
+        "Накреслення:": "Style:",
+        "Напрямок:": "Direction:",
+        "Невірний другий колір фону: ": "Invalid second background colour: ",
+        "Невірний колір фону: ": "Invalid background colour: ",
+        "Немає виділеного тексту.": "No text is selected.",
+        "Немає виділеного тексту. Виділіть текст у документі або оберіть джерело «Рядки».": "No text is selected. Select text in the document or choose the «Lines» source.",
+        "Немає виділеного тексту. Виділіть текстові об'єкти перед запуском скрипту.": "No text is selected. Select text objects before running the script.",
+        "Нічого не знайдено": "Nothing found",
+        "Об'єм:": "Depth:",
+        "Оберіть шрифт.": "Choose a font.",
+        "Область:": "Area:",
+        "Обрати…": "Pick…",
+        "Основне": "General",
+        "По діагоналі": "Diagonal",
+        "Подвійний контур": "Double keyline",
+        "Подяка": "Letter of Thanks",
+        "Поміняти ширину й висоту (книжкова / альбомна)": "Swap width and height (portrait / landscape)",
+        "Пошук:": "Search:",
+        "Пресет:": "Preset:",
+        "Прямокутник": "Rectangle",
+        "Прямі": "Square",
+        "Підігнати монтажну область під рамку (+ відступ)": "Fit the artboard to the frame (+ margin)",
+        "Після «Створити» експортувати PNG 300 dpi із прозорістю": "After «Create», export a 300 dpi PNG with transparency",
+        "Радіальний (від центру)": "Radial (from centre)",
+        "Радіус ≥ 0.": "Radius ≥ 0.",
+        "Радіус, pt:": "Radius, pt:",
+        "Рамка": "Frame",
+        "Рамка будується за розміром активної монтажної області.": "The frame follows the size of the active artboard.",
+        "Рамка заданого розміру по центру монтажної області.": "A frame of the given size, centred on the artboard.",
+        "Рамка замала для такої товщини. Зменште відступ або товщину, або збільште розмір.": "The frame is too small for this thickness. Reduce the margin or thickness, or increase the size.",
+        "Рамка надто товста для такої форми. Зменште товщину або збільште розмір.": "The frame is too thick for this shape. Reduce the thickness or increase the size.",
+        "Рамку": "Frame",
+        "Родина:": "Family:",
+        "Рожеве золото": "Rose gold",
+        "Розетки": "Rosettes",
+        "Розмір рамки:": "Frame size:",
+        "Розмір рядка ": "Size of line ",
+        "Ромб": "Rhombus",
+        "Ромби": "Diamonds",
+        "Рядки (порожні пропускаються)": "Lines (empty ones are skipped)",
+        "Рядки нижче": "Lines below",
+        "Рядки": "Lines",
+        "Світіння": "Glow",
+        "Сертифікат": "Certificate",
+        "Скошені": "Chamfered",
+        "Скіс ≥ 0.": "Chamfer ≥ 0.",
+        "Скіс, pt:": "Chamfer, pt:",
+        "Слонова кістка": "Ivory",
+        "Смарагд": "Emerald",
+        "Срібло": "Silver",
+        "Створити": "Create",
+        "Створити й лишити вікно відкритим. Повторне натискання замінює попередній варіант.": "Create and keep the window open. Pressing again replaces the previous result.",
+        "Створити:": "Create:",
+        "Сторін:": "Sides:",
+        "Текст": "Text",
+        "Текст + рамку": "Text + frame",
+        "Темно-синій": "Navy",
+        "Товщина рамки має бути від 3 pt і не більше 1/6 коротшої сторони.": "Frame thickness must be at least 3 pt and at most 1/6 of the shorter side.",
+        "Товщина рамки ≥ 3 pt.": "Frame thickness ≥ 3 pt.",
+        "Товщина, pt:": "Thickness, pt:",
+        "Трекінг має бути числом.": "Tracking must be a number.",
+        "Трекінг:": "Tracking:",
+        "Фаска": "Bevel",
+        "Фон": "Background",
+        "Фон кладеться в самий низ шару, під текст і рамку. «Всередині рамки» — за формою рамки (прямокутник, скошені кути, ромб, коло…).": "The background goes to the very bottom of the layer, under the text and frame. «Inside the frame» follows the frame shape (rectangle, chamfered corners, rhombus, circle…).",
+        "Фон не створюється (прозорий).": "No background is created (transparent).",
+        "Фон:": "Background:",
+        "Форма:": "Shape:",
+        "Хром": "Chrome",
+        "Частина назви, напр. times, georgia, playfair": "Part of the name, e.g. times, georgia, playfair",
+        "Шампань": "Champagne",
+        "Шар під фольгу: силуети плашковою фарбою «Foil» (overprint)": "Foil layer: silhouettes in the «Foil» spot colour (overprint)",
+        "Ширина рамки: 20–5000 мм.": "Frame width: 20–5000 mm.",
+        "Ширина, мм:": "Width, mm:",
+        "Шрифт": "Font",
+        "Яскраве золото": "Bright gold",
+        "розмір, pt:": "size, pt:",
+        "— готові кольори —": "— ready colours —",
+        "— поточні налаштування —": "— current settings —",
+        "— швидкий вибір формату —": "— quick format —",
+        "Відкрийте або створіть документ Illustrator.": "Open or create an Illustrator document.",
+        "Українська": "Українська",
+        "Developed by": "Developed by"
+    };
+
+    // Переклад рядка на поточну мову (ключ — український текст).
+    function T(s) {
+        if (LANG === "en" && EN.hasOwnProperty(s)) return EN[s];
+        return s;
+    }
+    function TA(arr) {
+        var out = [];
+        for (var i = 0; i < arr.length; i++) out.push(T(arr[i]));
+        return out;
+    }
+    function setLang(l) { LANG = (l === "en") ? "en" : "uk"; }
+
+    // Збережена мова (з файлу налаштувань) — щоб і перші повідомлення були потрібною мовою.
+    try {
+        var langFile = new File(Folder.userData + "/MetalStyleGenerator/settings.txt");
+        langFile.encoding = "UTF-8";
+        if (langFile.exists && langFile.open("r")) {
+            var lm = /lang:"(en|uk)"/.exec(langFile.read());
+            langFile.close();
+            if (lm) setLang(lm[1]);
+        }
+    } catch (eLang) {}
+    if ($.global.MSG_LANG) setLang($.global.MSG_LANG);
+    if ($.global.MSG_JOB && $.global.MSG_JOB.lang) setLang($.global.MSG_JOB.lang);
+
+    // Режими без вікна (для панелі та автотестів):
+    //   $.global.MSG_INFO  — повернути довідкові дані (метали, пресети, налаштування) у MSG_RESULT;
+    //   $.global.MSG_JOB   — виконати завдання; MSG_RESULT = "ok" або "error:<текст>";
+    //   $.global.MSG_CLEAR — видалити результати генерації з документа;
+    //   $.global.MSG_TEST  — як MSG_JOB, але помилки не перехоплюються.
+    var HEADLESS = !!($.global.MSG_INFO || $.global.MSG_JOB || $.global.MSG_CLEAR || $.global.MSG_TEST);
+
+    if (app.documents.length === 0 && !$.global.MSG_INFO) {
+        if (HEADLESS) { $.global.MSG_RESULT = "error:" + T("Відкрийте або створіть документ Illustrator."); return; }
+        alert(T("Відкрийте або створіть документ Illustrator перед запуском скрипту."));
         return;
     }
-    var doc = app.activeDocument;
-    var IS_CMYK = doc.documentColorSpace === DocumentColorSpace.CMYK;
+    var doc = app.documents.length ? app.activeDocument : null;
+    var IS_CMYK = !!doc && doc.documentColorSpace === DocumentColorSpace.CMYK;
 
     // Профілювання (лише в режимі автотесту).
     var PROF_T = new Date().getTime();
@@ -329,7 +557,7 @@
         group.selected = true;
         app.executeMenuCommand("makeMask");
         doc.selection = null;
-        if (!group.clipped) throw new Error("Не вдалося створити маску обрізки для \"" + group.name + "\".");
+        if (!group.clipped) throw new Error(T("Не вдалося створити маску обрізки для \"") + group.name + "\".");
     }
 
     function jitter(seed) {
@@ -415,7 +643,7 @@
         }
         var fb = ["TimesNewRomanPS-BoldMT", "Georgia-Bold", "BookAntiqua-Bold", "Arial-BoldMT"];
         for (var k = 0; k < fb.length; k++) { try { return app.textFonts.getByName(fb[k]); } catch (e2) {} }
-        throw new Error("Шрифт \"" + name + "\" не знайдено.");
+        throw new Error(T("Шрифт \"") + name + T("\" не знайдено."));
     }
 
     function effectSizes(size, depth) {
@@ -669,7 +897,7 @@
             built.push(o);
             total += o.h;
         }
-        if (!built.length) { group.remove(); throw new Error("Введіть хоча б один рядок тексту."); }
+        if (!built.length) { group.remove(); throw new Error(T("Введіть хоча б один рядок тексту.")); }
         total += S.gap * (built.length - 1);
 
         var y = a.cy + total / 2;
@@ -698,7 +926,7 @@
     }
 
     function makeTextFromSelection(frames, P, G, opt) {
-        if (!frames.length) throw new Error("Немає виділеного тексту. Виділіть текстові об'єкти перед запуском скрипту.");
+        if (!frames.length) throw new Error(T("Немає виділеного тексту. Виділіть текстові об'єкти перед запуском скрипту."));
         var group = tag(doc.activeLayer.groupItems.add(), "text");
         group.name = "METAL TYPOGRAPHY — " + P.name + " — виділений текст";
         for (var f = 0; f < frames.length; f++) {
@@ -1040,10 +1268,10 @@
         var orn = CORNER_KIND[S.corners];
         var gapK = Math.max(1.5, t * 0.22), kt = Math.max(1.6, t * 0.22);
 
-        if (sh.w <= t * 4 || sh.h <= t * 4) throw new Error("Рамка замала для такої товщини. Зменште відступ або товщину, або збільште розмір.");
-        if (t < 3 || t > Math.min(sh.w, sh.h) / 6) throw new Error("Товщина рамки має бути від 3 pt і не більше 1/6 коротшої сторони.");
+        if (sh.w <= t * 4 || sh.h <= t * 4) throw new Error(T("Рамка замала для такої товщини. Зменште відступ або товщину, або збільште розмір."));
+        if (t < 3 || t > Math.min(sh.w, sh.h) / 6) throw new Error(T("Товщина рамки має бути від 3 pt і не більше 1/6 коротшої сторони."));
         var deepest = t + (S.keyline ? gapK + kt : 0);
-        if (!shapeValidAt(sh, deepest * 1.05)) throw new Error("Рамка надто товста для такої форми. Зменште товщину або збільште розмір.");
+        if (!shapeValidAt(sh, deepest * 1.05)) throw new Error(T("Рамка надто товста для такої форми. Зменште товщину або збільште розмір."));
 
         var group = tag(doc.activeLayer.groupItems.add(), "frame");
         group.name = "METAL FRAME — " + P.name + (isCustom(S) ? " — " + SHAPES[S.shape] + " " + S.widthMM + "×" + S.heightMM + " мм" : "");
@@ -1159,8 +1387,8 @@
 
     function makeBackground(S) {
         var c1 = hexToRgb(S.bgColor1), c2 = hexToRgb(S.bgColor2);
-        if (!c1) throw new Error("Невірний колір фону: " + S.bgColor1 + " (потрібно, напр., #6A2C91).");
-        if (S.bgMode === 2 && !c2) throw new Error("Невірний другий колір фону: " + S.bgColor2 + ".");
+        if (!c1) throw new Error(T("Невірний колір фону: ") + S.bgColor1 + T(" (потрібно, напр., #6A2C91)."));
+        if (S.bgMode === 2 && !c2) throw new Error(T("Невірний другий колір фону: ") + S.bgColor2 + ".");
 
         var group = tag(doc.activeLayer.groupItems.add(), "background");
         group.name = "ФОН — " + BG_MODES[S.bgMode] + " " + S.bgColor1 + (S.bgMode === 2 ? " → " + S.bgColor2 : "");
@@ -1266,7 +1494,7 @@
 
     function runJob(S, selFrames) {
         if (doc.activeLayer.locked || !doc.activeLayer.visible) {
-            throw new Error("Активний шар заблоковано або приховано. Оберіть інший шар.");
+            throw new Error(T("Активний шар заблоковано або приховано. Оберіть інший шар."));
         }
         var created = [];
         var oldCS = app.coordinateSystem;
@@ -1364,6 +1592,7 @@
                     if (obj && typeof obj === "object") {
                         store.last = obj.last || null;
                         store.presets = obj.presets || {};
+                        if (obj.lang) store.lang = obj.lang;
                     }
                 }
             }
@@ -1396,6 +1625,88 @@
         return out;
     }
 
+    // Приховані оригінали виділеного тексту з попередніх запусків.
+    function findTaggedSources() {
+        var out = [];
+        for (var i = 0; i < doc.textFrames.length; i++) {
+            var tf = doc.textFrames[i], n = "";
+            try { n = tf.note; } catch (e) {}
+            if (n === TAG + "source") out.push(tf);
+        }
+        return out;
+    }
+
+    // ==================================================================
+    // Режими без вікна
+    // ==================================================================
+
+    if ($.global.MSG_INFO) {
+        if ($.global.MSG_INFO.lang) setLang($.global.MSG_INFO.lang);
+        var metalInfo = [];
+        for (var mi0 = 0; mi0 < METALS.length; mi0++) {
+            var M = METALS[mi0];
+            metalInfo.push({ name: T(M.name), deep: M.deep, mid: M.mid, light: M.light, spec: M.spec });
+        }
+        var presetInfo = [];
+        for (var pi0 = 0; pi0 < BUILTIN_PRESETS.length; pi0++) {
+            var BP = BUILTIN_PRESETS[pi0];
+            presetInfo.push({ name: T(BP.name), s: BP.s, custom: !!BP.custom });
+        }
+        // Списки виду [назва, ...значення] — з перекладом назви.
+        var TL = function (arr) {
+            var out = [];
+            for (var i = 0; i < arr.length; i++) {
+                var r = arr[i].slice(0);
+                r[0] = T(r[0]);
+                out.push(r);
+            }
+            return out;
+        };
+        $.global.MSG_RESULT = ({
+            app: APP_NAME, version: VERSION, lang: LANG, defaults: DEFAULTS, presets: presetInfo,
+            metals: metalInfo, corners: TA(CORNERS), shapes: TA(SHAPES), formats: TL(FORMATS),
+            bgModes: TA(BG_MODES), bgAreas: TA(BG_AREAS), bgDirs: TA(BG_DIRS), bgPresets: TL(BG_PRESETS),
+            hasDoc: !!doc, cmyk: IS_CMYK
+        }).toSource();
+        return;
+    }
+
+    if ($.global.MSG_CLEAR) {
+        var nRemoved = removeTagged();
+        // Повернути видимість оригіналам виділеного тексту.
+        var srcs = findTaggedSources();
+        for (var si = 0; si < srcs.length; si++) {
+            try { srcs[si].hidden = false; srcs[si].note = ""; } catch (eS) {}
+        }
+        $.global.MSG_RESULT = "ok:" + nRemoved;
+        return;
+    }
+
+    if ($.global.MSG_JOB) {
+        try {
+            var JS = merge(DEFAULTS, $.global.MSG_JOB);
+            if (JS.lang) setLang(JS.lang);
+            // Перевірки до очищення — щоб помилка не знищила попередній результат.
+            if (JS.bgMode > 0 && !hexToRgb(JS.bgColor1)) throw new Error(T("Невірний колір фону: ") + JS.bgColor1 + T(" (потрібно, напр., #6A2C91)."));
+            if (JS.bgMode === 2 && !hexToRgb(JS.bgColor2)) throw new Error(T("Невірний другий колір фону: ") + JS.bgColor2 + ".");
+            var frames = captureSelection();
+            // Панель: після першого застосування виділення зникає — беремо збережені оригінали.
+            if (JS.mode !== 1 && JS.source === "selection" && !frames.length) frames = findTaggedSources();
+            if (JS.mode !== 1 && JS.source === "selection" && !frames.length)
+                throw new Error(T("Немає виділеного тексту. Виділіть текст у документі або оберіть джерело «Рядки»."));
+            if (JS.replace) removeTagged();
+            runJob(JS, frames);
+            $.global.MSG_RESULT = "ok";
+        } catch (eJob) {
+            var msg = String(eJob.message || eJob);
+            // Номер рядка — лише для неочікуваних (не наших) помилок.
+            // «Наші» помилки (зрозумілі повідомлення) — без номера рядка.
+            var ours = /[а-яіїєґ]/i.test(msg) || /^(No text|Invalid|The frame|Frame|Font|Enter|The active|Could not)/.test(msg);
+            $.global.MSG_RESULT = "error:" + msg + (eJob.line && !ours ? T(" (рядок ") + eJob.line + ")" : "");
+        }
+        return;
+    }
+
     // ==================================================================
     // Автотест без діалогу: $.global.MSG_TEST = {...налаштування}
     // ==================================================================
@@ -1415,6 +1726,8 @@
     // ==================================================================
 
     var store = loadStore();
+    if (store.lang && !$.global.MSG_LANG) setLang(store.lang);
+    var relaunch = false;
     var selFrames = captureSelection();
 
     var win = new Window("dialog", APP_NAME + " " + VERSION);
@@ -1432,25 +1745,25 @@
     }
 
     // ---- Верх: пресет, об'єкт, метал ----
-    var top = win.add("panel", undefined, "Основне");
+    var top = win.add("panel", undefined, T("Основне"));
     top.orientation = "column";
     top.alignChildren = "fill";
     top.margins = 10;
 
     var tp1 = row(top);
-    tp1.add("statictext", undefined, "Пресет:");
+    tp1.add("statictext", undefined, T("Пресет:"));
     var presetList = tp1.add("dropdownlist", undefined, []);
     presetList.preferredSize.width = 220;
-    var savePresetBtn = tp1.add("button", undefined, "Зберегти як…");
-    var delPresetBtn = tp1.add("button", undefined, "Видалити");
+    var savePresetBtn = tp1.add("button", undefined, T("Зберегти як…"));
+    var delPresetBtn = tp1.add("button", undefined, T("Видалити"));
 
     var tp2 = row(top);
-    tp2.add("statictext", undefined, "Створити:");
-    var modeList = tp2.add("dropdownlist", undefined, ["Текст", "Рамку", "Текст + рамку"]);
+    tp2.add("statictext", undefined, T("Створити:"));
+    var modeList = tp2.add("dropdownlist", undefined, [T("Текст"), T("Рамку"), T("Текст + рамку")]);
     modeList.preferredSize.width = 150;
-    tp2.add("statictext", undefined, "Метал:");
+    tp2.add("statictext", undefined, T("Метал:"));
     var metalNames = [];
-    for (var mi = 0; mi < METALS.length; mi++) metalNames.push(METALS[mi].name);
+    for (var mi = 0; mi < METALS.length; mi++) metalNames.push(T(METALS[mi].name));
     var metalList = tp2.add("dropdownlist", undefined, metalNames);
     metalList.preferredSize.width = 170;
 
@@ -1458,19 +1771,19 @@
     tabs.alignChildren = "fill";
 
     // ---- Вкладка: Текст ----
-    var tText = tabs.add("tab", undefined, "Текст");
+    var tText = tabs.add("tab", undefined, T("Текст"));
     tText.orientation = "column";
     tText.alignChildren = "fill";
     tText.margins = 10;
 
     var srcRow = row(tText);
-    srcRow.add("statictext", undefined, "Джерело:");
-    var srcLines = srcRow.add("radiobutton", undefined, "Рядки нижче");
+    srcRow.add("statictext", undefined, T("Джерело:"));
+    var srcLines = srcRow.add("radiobutton", undefined, T("Рядки нижче"));
     var srcSel = srcRow.add("radiobutton", undefined,
-        "Виділений текст у документі (" + selFrames.length + ")");
+        T("Виділений текст у документі (") + selFrames.length + ")");
     srcSel.enabled = selFrames.length > 0;
 
-    var linesPanel = tText.add("panel", undefined, "Рядки (порожні пропускаються)");
+    var linesPanel = tText.add("panel", undefined, T("Рядки (порожні пропускаються)"));
     linesPanel.orientation = "column";
     linesPanel.alignChildren = "left";
     linesPanel.margins = 8;
@@ -1479,109 +1792,109 @@
         var lr = row(linesPanel);
         lr.add("statictext", undefined, (li + 1) + ".");
         lineText.push(num(lr, "", 30));
-        lineSize.push(num(lr, "розмір, pt:", 5));
+        lineSize.push(num(lr, T("розмір, pt:"), 5));
     }
 
-    var fontPanel = tText.add("panel", undefined, "Шрифт");
+    var fontPanel = tText.add("panel", undefined, T("Шрифт"));
     fontPanel.orientation = "column";
     fontPanel.alignChildren = "fill";
     fontPanel.margins = 8;
 
     var fr1 = row(fontPanel);
-    fr1.add("statictext", undefined, "Пошук:");
+    fr1.add("statictext", undefined, T("Пошук:"));
     var fontSearch = fr1.add("edittext", undefined, "");
     fontSearch.characters = 18;
-    fontSearch.helpTip = "Частина назви, напр. times, georgia, playfair";
+    fontSearch.helpTip = T("Частина назви, напр. times, georgia, playfair");
     var fontCount = fr1.add("statictext", undefined, "");
     fontCount.characters = 12;
     var fr2 = row(fontPanel);
-    fr2.add("statictext", undefined, "Родина:");
+    fr2.add("statictext", undefined, T("Родина:"));
     var familyList = fr2.add("dropdownlist", undefined, []);
     familyList.preferredSize.width = 240;
-    fr2.add("statictext", undefined, "Накреслення:");
+    fr2.add("statictext", undefined, T("Накреслення:"));
     var styleList = fr2.add("dropdownlist", undefined, []);
     styleList.preferredSize.width = 140;
     var fontInfo = fontPanel.add("statictext", undefined, "");
     fontInfo.characters = 50;
 
     var tr = row(tText);
-    var trackingInput = num(tr, "Трекінг:");
-    var gapInput = num(tr, "Міжряддя, pt:");
-    tr.add("statictext", undefined, "Об'єм:");
+    var trackingInput = num(tr, T("Трекінг:"));
+    var gapInput = num(tr, T("Міжряддя, pt:"));
+    tr.add("statictext", undefined, T("Об'єм:"));
     var depthList = tr.add("dropdownlist", undefined, ["0", "2", "4", "6", "8"]);
 
     var ef = row(tText);
-    var bevelCheck = ef.add("checkbox", undefined, "Фаска");
-    var glintCheck = ef.add("checkbox", undefined, "Відблиски");
-    var glowCheck = ef.add("checkbox", undefined, "Світіння");
-    var kernCheck = ef.add("checkbox", undefined, "Автокернінг");
-    var editCheck = ef.add("checkbox", undefined, "Зберегти редагований текст");
+    var bevelCheck = ef.add("checkbox", undefined, T("Фаска"));
+    var glintCheck = ef.add("checkbox", undefined, T("Відблиски"));
+    var glowCheck = ef.add("checkbox", undefined, T("Світіння"));
+    var kernCheck = ef.add("checkbox", undefined, T("Автокернінг"));
+    var editCheck = ef.add("checkbox", undefined, T("Зберегти редагований текст"));
 
     // ---- Вкладка: Рамка ----
-    var tFrame = tabs.add("tab", undefined, "Рамка");
+    var tFrame = tabs.add("tab", undefined, T("Рамка"));
     tFrame.orientation = "column";
     tFrame.alignChildren = "fill";
     tFrame.margins = 10;
     var fq0 = row(tFrame);
-    fq0.add("statictext", undefined, "Розмір рамки:");
-    var sizeModeList = fq0.add("dropdownlist", undefined, ["За монтажною областю", "Власний"]);
+    fq0.add("statictext", undefined, T("Розмір рамки:"));
+    var sizeModeList = fq0.add("dropdownlist", undefined, [T("За монтажною областю"), T("Власний")]);
     sizeModeList.preferredSize.width = 200;
 
     // Власна форма й розмір
-    var customPanel = tFrame.add("panel", undefined, "Власна форма і розмір");
+    var customPanel = tFrame.add("panel", undefined, T("Власна форма і розмір"));
     customPanel.orientation = "column";
     customPanel.alignChildren = "fill";
     customPanel.margins = 8;
     var cp1 = row(customPanel);
-    cp1.add("statictext", undefined, "Форма:");
-    var shapeList = cp1.add("dropdownlist", undefined, SHAPES);
+    cp1.add("statictext", undefined, T("Форма:"));
+    var shapeList = cp1.add("dropdownlist", undefined, TA(SHAPES));
     shapeList.preferredSize.width = 160;
-    var sidesLabel = cp1.add("statictext", undefined, "Сторін:");
+    var sidesLabel = cp1.add("statictext", undefined, T("Сторін:"));
     var sidesInput = cp1.add("edittext", undefined, "");
     sidesInput.characters = 3;
     var cp2 = row(customPanel);
-    var widthInput = num(cp2, "Ширина, мм:");
-    var heightInput = num(cp2, "Висота, мм:");
+    var widthInput = num(cp2, T("Ширина, мм:"));
+    var heightInput = num(cp2, T("Висота, мм:"));
     var swapBtn = cp2.add("button", undefined, "⇄");
     swapBtn.preferredSize.width = 34;
-    swapBtn.helpTip = "Поміняти ширину й висоту (книжкова / альбомна)";
+    swapBtn.helpTip = T("Поміняти ширину й висоту (книжкова / альбомна)");
     var cp3 = row(customPanel);
     var formatList = cp3.add("dropdownlist", undefined, []);
-    for (var fi = 0; fi < FORMATS.length; fi++) formatList.add("item", FORMATS[fi][0]);
+    for (var fi = 0; fi < FORMATS.length; fi++) formatList.add("item", T(FORMATS[fi][0]));
     formatList.selection = 0;
     formatList.preferredSize.width = 230;
-    var fitCheck = customPanel.add("checkbox", undefined, "Підігнати монтажну область під рамку (+ відступ)");
+    var fitCheck = customPanel.add("checkbox", undefined, T("Підігнати монтажну область під рамку (+ відступ)"));
 
     var fq1 = row(tFrame);
-    var thicknessInput = num(fq1, "Товщина, pt:");
-    var marginInput = num(fq1, "Відступ від краю, pt:");
+    var thicknessInput = num(fq1, T("Товщина, pt:"));
+    var marginInput = num(fq1, T("Відступ від краю, pt:"));
     var fq2 = row(tFrame);
-    var cornersLabel = fq2.add("statictext", undefined, "Кути:");
-    var cornerList = fq2.add("dropdownlist", undefined, CORNERS);
+    var cornersLabel = fq2.add("statictext", undefined, T("Кути:"));
+    var cornerList = fq2.add("dropdownlist", undefined, TA(CORNERS));
     cornerList.preferredSize.width = 140;
-    var radiusLabel = fq2.add("statictext", undefined, "Радіус, pt:");
+    var radiusLabel = fq2.add("statictext", undefined, T("Радіус, pt:"));
     radiusLabel.characters = 9;
     var radiusInput = num(fq2, "");
     var fq3 = row(tFrame);
-    var keylineCheck = fq3.add("checkbox", undefined, "Подвійний контур");
-    var fGlintCheck = fq3.add("checkbox", undefined, "Відблиски");
+    var keylineCheck = fq3.add("checkbox", undefined, T("Подвійний контур"));
+    var fGlintCheck = fq3.add("checkbox", undefined, T("Відблиски"));
     var frameHint = tFrame.add("statictext", undefined, "");
     frameHint.characters = 60;
 
     // ---- Вкладка: Фон ----
-    var tBg = tabs.add("tab", undefined, "Фон");
+    var tBg = tabs.add("tab", undefined, T("Фон"));
     tBg.orientation = "column";
     tBg.alignChildren = "fill";
     tBg.margins = 10;
     var bg1 = row(tBg);
-    bg1.add("statictext", undefined, "Фон:");
-    var bgModeList = bg1.add("dropdownlist", undefined, BG_MODES);
+    bg1.add("statictext", undefined, T("Фон:"));
+    var bgModeList = bg1.add("dropdownlist", undefined, TA(BG_MODES));
     bgModeList.preferredSize.width = 130;
-    bg1.add("statictext", undefined, "Область:");
-    var bgAreaList = bg1.add("dropdownlist", undefined, BG_AREAS);
+    bg1.add("statictext", undefined, T("Область:"));
+    var bgAreaList = bg1.add("dropdownlist", undefined, TA(BG_AREAS));
     bgAreaList.preferredSize.width = 190;
 
-    var bgColors = tBg.add("panel", undefined, "Кольори");
+    var bgColors = tBg.add("panel", undefined, T("Кольори"));
     bgColors.orientation = "column";
     bgColors.alignChildren = "fill";
     bgColors.margins = 8;
@@ -1595,7 +1908,7 @@
         sw.preferredSize = [34, 20];
         var hex = r.add("edittext", undefined, "");
         hex.characters = 8;
-        var btn = r.add("button", undefined, "Обрати…");
+        var btn = r.add("button", undefined, T("Обрати…"));
         sw.rgb = [0, 0, 0];
         sw.onDraw = function () {
             try {
@@ -1617,7 +1930,7 @@
         hex.onChange = function () {
             var c = hexToRgb(hex.text);
             if (c) api.set(hex.text);
-            else alert("Введіть колір у форматі #RRGGBB, напр. #6A2C91.");
+            else alert(T("Введіть колір у форматі #RRGGBB, напр. #6A2C91."));
         };
         btn.onClick = function () {
             var cur = hexToRgb(hex.text) || [0, 0, 0];
@@ -1628,39 +1941,72 @@
         return api;
     }
 
-    var bgC1 = colorRow(bgColors, "Колір 1:");
-    var bgC2 = colorRow(bgColors, "Колір 2:");
+    var bgC1 = colorRow(bgColors, T("Колір 1:"));
+    var bgC2 = colorRow(bgColors, T("Колір 2:"));
     var bg3 = row(bgColors);
-    var bgDirLabel = bg3.add("statictext", undefined, "Напрямок:");
-    var bgDirList = bg3.add("dropdownlist", undefined, BG_DIRS);
+    var bgDirLabel = bg3.add("statictext", undefined, T("Напрямок:"));
+    var bgDirList = bg3.add("dropdownlist", undefined, TA(BG_DIRS));
     bgDirList.preferredSize.width = 200;
     var bg4 = row(bgColors);
     var bgPresetList = bg4.add("dropdownlist", undefined, []);
-    for (var bpi = 0; bpi < BG_PRESETS.length; bpi++) bgPresetList.add("item", BG_PRESETS[bpi][0]);
+    for (var bpi = 0; bpi < BG_PRESETS.length; bpi++) bgPresetList.add("item", T(BG_PRESETS[bpi][0]));
     bgPresetList.selection = 0;
     bgPresetList.preferredSize.width = 230;
     var bgHint = tBg.add("statictext", undefined, "", { multiline: true });
     bgHint.preferredSize = [460, 34];
 
     // ---- Вкладка: Друк і вивід ----
-    var tOut = tabs.add("tab", undefined, "Друк і вивід");
+    var tOut = tabs.add("tab", undefined, T("Друк і вивід"));
     tOut.orientation = "column";
     tOut.alignChildren = "fill";
     tOut.margins = 10;
-    tOut.add("statictext", undefined, "Колірний режим документа: " + (IS_CMYK ? "CMYK (кольори конвертуються для друку)" : "RGB"));
-    var foilCheck = tOut.add("checkbox", undefined, "Шар під фольгу: силуети плашковою фарбою «Foil» (overprint)");
-    var replaceCheck = tOut.add("checkbox", undefined, "Замінювати результат попереднього запуску");
-    var pngCheck = tOut.add("checkbox", undefined, "Після «Створити» експортувати PNG 300 dpi із прозорістю");
-    if (!IS_CMYK) tOut.add("statictext", undefined, "Для друку краще CMYK-документ: File > Document Color Mode > CMYK.");
+    tOut.add("statictext", undefined, T("Колірний режим документа: ") + (IS_CMYK ? T("CMYK (кольори конвертуються для друку)") : "RGB"));
+    var foilCheck = tOut.add("checkbox", undefined, T("Шар під фольгу: силуети плашковою фарбою «Foil» (overprint)"));
+    var replaceCheck = tOut.add("checkbox", undefined, T("Замінювати результат попереднього запуску"));
+    var pngCheck = tOut.add("checkbox", undefined, T("Після «Створити» експортувати PNG 300 dpi із прозорістю"));
+    if (!IS_CMYK) tOut.add("statictext", undefined, T("Для друку краще CMYK-документ: File > Document Color Mode > CMYK."));
 
     tabs.selection = tText;
 
-    var btns = win.add("group");
-    btns.alignment = "right";
-    var applyBtn = btns.add("button", undefined, "Застосувати");
-    applyBtn.helpTip = "Створити й лишити вікно відкритим. Повторне натискання замінює попередній варіант.";
-    var createBtn = btns.add("button", undefined, "Створити", { name: "ok" });
-    var closeBtn = btns.add("button", undefined, "Закрити", { name: "cancel" });
+    var bottom = win.add("group");
+    bottom.orientation = "row";
+    bottom.alignment = "fill";
+    bottom.alignChildren = ["left", "center"];
+
+    // Автор: «Developed by sparklingman» — ім'я рожеве й веде на сайт.
+    var credit = bottom.add("group");
+    credit.spacing = 4;
+    credit.add("statictext", undefined, "Developed by");
+    var creditLink = credit.add("statictext", undefined, "sparklingman");
+    creditLink.helpTip = AUTHOR_URL;
+    try {
+        var cg = creditLink.graphics;
+        cg.foregroundColor = cg.newPen(cg.PenType.SOLID_COLOR, [1, 0.36, 0.66, 1], 1);
+        cg.font = ScriptUI.newFont(cg.font.name, "BOLD", cg.font.size);
+    } catch (eC) {}
+    creditLink.addEventListener("mousedown", function () { openURL(AUTHOR_URL); });
+
+    // Мова інтерфейсу — після зміни вікно перевідкривається з тими самими налаштуваннями.
+    var langList = bottom.add("dropdownlist", undefined, [LANGS[0][1], LANGS[1][1]]);
+    langList.selection = LANG === "en" ? 1 : 0;
+    langList.helpTip = "Мова / Language";
+    langList.onChange = function () {
+        var l = LANGS[langList.selection.index][0];
+        if (l === LANG) return;
+        store.lang = l;
+        var r = readUI();
+        if (!r.errors.length) store.last = r.S;
+        saveStore(store);
+        relaunch = true;
+        win.close();
+    };
+
+    var btns = bottom.add("group");
+    btns.alignment = ["right", "center"];
+    var applyBtn = btns.add("button", undefined, T("Застосувати"));
+    applyBtn.helpTip = T("Створити й лишити вікно відкритим. Повторне натискання замінює попередній варіант.");
+    var createBtn = btns.add("button", undefined, T("Створити"), { name: "ok" });
+    var closeBtn = btns.add("button", undefined, T("Закрити"), { name: "cancel" });
 
     // ---- Логіка вибору шрифту ----
     var fontFamilies = {}, familyNames = [], currentStyles = [];
@@ -1720,9 +2066,9 @@
             if (fam === preferFamily) pick = shown;
             shown++;
         }
-        fontCount.text = shown + " з " + familyNames.length;
+        fontCount.text = shown + T(" з ") + familyNames.length;
         if (shown) { familyList.selection = pick >= 0 ? pick : 0; fillStyles(preferPs); }
-        else { styleList.removeAll(); currentStyles = []; fontInfo.text = "Нічого не знайдено"; }
+        else { styleList.removeAll(); currentStyles = []; fontInfo.text = T("Нічого не знайдено"); }
     }
 
     function selectedFont() { return styleList.selection ? currentStyles[styleList.selection.index] : null; }
@@ -1790,7 +2136,7 @@
         S.lines = [];
         for (var i = 0; i < 4; i++) {
             var sz = parseFloat(lineSize[i].text);
-            if (lineText[i].text && (isNaN(sz) || sz < 6 || sz > 1000)) err.push("Розмір рядка " + (i + 1) + ": 6–1000 pt.");
+            if (lineText[i].text && (isNaN(sz) || sz < 6 || sz > 1000)) err.push(T("Розмір рядка ") + (i + 1) + ": 6–1000 pt.");
             S.lines.push({ text: lineText[i].text, size: isNaN(sz) ? 60 : sz });
         }
         var f = selectedFont();
@@ -1815,25 +2161,25 @@
         S.bgArea = bgAreaList.selection.index;
         S.bgDir = bgDirList.selection.index;
         S.bgColor1 = bgC1.hex.text; S.bgColor2 = bgC2.hex.text;
-        if (S.bgMode > 0 && !hexToRgb(S.bgColor1)) err.push("Колір 1 фону має бути у форматі #RRGGBB.");
-        if (S.bgMode === 2 && !hexToRgb(S.bgColor2)) err.push("Колір 2 фону має бути у форматі #RRGGBB.");
+        if (S.bgMode > 0 && !hexToRgb(S.bgColor1)) err.push(T("Колір 1 фону має бути у форматі #RRGGBB."));
+        if (S.bgMode === 2 && !hexToRgb(S.bgColor2)) err.push(T("Колір 2 фону має бути у форматі #RRGGBB."));
         S.foil = foilCheck.value; S.replace = replaceCheck.value; S.png = pngCheck.value;
 
         if (S.mode !== 1) {
-            if (isNaN(S.tracking)) err.push("Трекінг має бути числом.");
-            if (isNaN(S.gap) || S.gap < 0) err.push("Міжряддя має бути числом ≥ 0.");
-            if (S.source === "lines" && !f) err.push("Оберіть шрифт.");
+            if (isNaN(S.tracking)) err.push(T("Трекінг має бути числом."));
+            if (isNaN(S.gap) || S.gap < 0) err.push(T("Міжряддя має бути числом ≥ 0."));
+            if (S.source === "lines" && !f) err.push(T("Оберіть шрифт."));
         }
         if (S.mode !== 0) {
-            if (isNaN(S.thickness) || S.thickness < 3) err.push("Товщина рамки ≥ 3 pt.");
-            if (isNaN(S.margin) || S.margin < 0) err.push("Відступ ≥ 0.");
+            if (isNaN(S.thickness) || S.thickness < 3) err.push(T("Товщина рамки ≥ 3 pt."));
+            if (isNaN(S.margin) || S.margin < 0) err.push(T("Відступ ≥ 0."));
             if ((S.corners === CORNER_ROUND || S.corners === CORNER_CHAMFER) && (isNaN(S.radius) || S.radius < 0)) {
-                err.push(S.corners === CORNER_CHAMFER ? "Скіс ≥ 0." : "Радіус ≥ 0.");
+                err.push(S.corners === CORNER_CHAMFER ? T("Скіс ≥ 0.") : T("Радіус ≥ 0."));
             }
             if (isCustom(S)) {
-                if (isNaN(S.widthMM) || S.widthMM < 20 || S.widthMM > 5000) err.push("Ширина рамки: 20–5000 мм.");
-                if (isNaN(S.heightMM) || S.heightMM < 20 || S.heightMM > 5000) err.push("Висота рамки: 20–5000 мм.");
-                if (S.shape === 3 && (isNaN(S.sides) || S.sides < 3 || S.sides > 24)) err.push("Кількість сторін: 3–24.");
+                if (isNaN(S.widthMM) || S.widthMM < 20 || S.widthMM > 5000) err.push(T("Ширина рамки: 20–5000 мм."));
+                if (isNaN(S.heightMM) || S.heightMM < 20 || S.heightMM > 5000) err.push(T("Висота рамки: 20–5000 мм."));
+                if (S.shape === 3 && (isNaN(S.sides) || S.sides < 3 || S.sides > 24)) err.push(T("Кількість сторін: 3–24."));
             }
         }
         return { S: S, errors: err };
@@ -1851,8 +2197,8 @@
         bgAreaList.enabled = bgColors.enabled = bm > 0;
         bgC2.row.enabled = bm === 2;
         bgDirLabel.enabled = bgDirList.enabled = bm === 2;
-        bgHint.text = bm === 0 ? "Фон не створюється (прозорий)."
-            : "Фон кладеться в самий низ шару, під текст і рамку. «Всередині рамки» — за формою рамки (прямокутник, скошені кути, ромб, коло…).";
+        bgHint.text = bm === 0 ? T("Фон не створюється (прозорий).")
+            : T("Фон кладеться в самий низ шару, під текст і рамку. «Всередині рамки» — за формою рамки (прямокутник, скошені кути, ромб, коло…).");
         var custom = sizeModeList.selection && sizeModeList.selection.index === 1;
         var shp = shapeList.selection ? shapeList.selection.index : 0;
         customPanel.enabled = custom;
@@ -1862,12 +2208,12 @@
         var ci = cornerList.selection ? cornerList.selection.index : 0;
         if (!isRect && (ci === CORNER_ROUND || ci === CORNER_CHAMFER)) { cornerList.selection = 0; ci = 0; }
         radiusInput.enabled = isRect && (ci === CORNER_ROUND || ci === CORNER_CHAMFER);
-        radiusLabel.text = ci === CORNER_CHAMFER ? "Скіс, pt:" : "Радіус, pt:";
-        cornersLabel.text = isRect ? "Кути:" : (shp === 2 ? "Елементи:" : "Вершини:");
-        frameHint.text = !custom ? "Рамка будується за розміром активної монтажної області."
-            : (shp === 2 ? "Декоративні елементи стануть зверху, знизу, ліворуч і праворуч."
-            : (shp === 0 ? "Рамка заданого розміру по центру монтажної області."
-            : "Декоративні елементи стануть на вершини; «Заокруглені» і «Скошені» — лише для прямокутника."));
+        radiusLabel.text = ci === CORNER_CHAMFER ? T("Скіс, pt:") : T("Радіус, pt:");
+        cornersLabel.text = isRect ? T("Кути:") : (shp === 2 ? T("Елементи:") : T("Вершини:"));
+        frameHint.text = !custom ? T("Рамка будується за розміром активної монтажної області.")
+            : (shp === 2 ? T("Декоративні елементи стануть зверху, знизу, ліворуч і праворуч.")
+            : (shp === 0 ? T("Рамка заданого розміру по центру монтажної області.")
+            : T("Декоративні елементи стануть на вершини; «Заокруглені» і «Скошені» — лише для прямокутника.")));
     }
     modeList.onChange = syncUI;
     sizeModeList.onChange = syncUI;
@@ -1893,7 +2239,7 @@
         var shp = shapeList.selection ? shapeList.selection.index : 0;
         var ci = cornerList.selection ? cornerList.selection.index : 0;
         if (custom && shp !== 0 && (ci === CORNER_ROUND || ci === CORNER_CHAMFER)) {
-            alert((ci === CORNER_ROUND ? "Заокруглені" : "Скошені") + " кути доступні лише для прямокутника.");
+            alert((ci === CORNER_ROUND ? T("Заокруглені") : T("Скошені")) + T(" кути доступні лише для прямокутника."));
             cornerList.selection = 0;
         }
         syncUI();
@@ -1923,11 +2269,11 @@
     function fillPresets(selectName) {
         presetList.removeAll();
         presetEntries = [];
-        presetList.add("item", "— поточні налаштування —");
+        presetList.add("item", T("— поточні налаштування —"));
         presetEntries.push(null);
         var i, pick = 0;
         for (i = 0; i < BUILTIN_PRESETS.length; i++) {
-            presetList.add("item", BUILTIN_PRESETS[i].name);
+            presetList.add("item", T(BUILTIN_PRESETS[i].name));
             presetEntries.push({ name: BUILTIN_PRESETS[i].name, s: BUILTIN_PRESETS[i].s, builtin: true,
                                  custom: !!BUILTIN_PRESETS[i].custom });
             if (BUILTIN_PRESETS[i].name === selectName) pick = presetEntries.length - 1;
@@ -1969,7 +2315,7 @@
     };
 
     savePresetBtn.onClick = function () {
-        var name = prompt("Назва пресету:", "Мій пресет");
+        var name = prompt(T("Назва пресету:"), T("Мій пресет"));
         if (!name) return;
         name = name.replace(/^\s+|\s+$/g, "");
         if (!name) return;
@@ -1986,7 +2332,7 @@
     delPresetBtn.onClick = function () {
         var e = entryForSelection();
         if (!e || e.builtin) return;
-        if (!confirm("Видалити пресет «" + e.name + "»?")) return;
+        if (!confirm(T("Видалити пресет «") + e.name + "»?")) return;
         delete store.presets[e.name];
         saveStore(store);
         suppressPreset = true;
@@ -2004,7 +2350,7 @@
         if (r.errors.length) { alert(r.errors.join("\n")); return false; }
         var S = r.S;
         if (S.mode !== 1 && S.source === "selection" && !selFrames.length) {
-            alert("Немає виділеного тексту.");
+            alert(T("Немає виділеного тексту."));
             return false;
         }
         try {
@@ -2017,7 +2363,7 @@
             saveStore(store);
             return true;
         } catch (err) {
-            alert("Помилка під час генерації:\n" + err + (err.line ? " (рядок " + err.line + ")" : ""));
+            alert(T("Помилка під час генерації:\n") + err + (err.line ? T(" (рядок ") + err.line + ")" : ""));
             return false;
         }
     }
@@ -2028,7 +2374,7 @@
         if (!doApply()) return;
         var S = readUI().S;
         if (S.png) {
-            var target = File.saveDialog("Зберегти PNG із прозорим фоном", "*.png");
+            var target = File.saveDialog(T("Зберегти PNG із прозорим фоном"), "*.png");
             if (target) {
                 if (!/\.png$/i.test(target.name)) target = new File(target.fsName + ".png");
                 var opts = new ExportOptionsPNG24();
@@ -2038,7 +2384,7 @@
                 opts.horizontalScale = 416.6667;
                 opts.verticalScale = 416.6667;
                 try { doc.exportFile(target, ExportType.PNG24, opts); }
-                catch (e) { alert("Не вдалося експортувати PNG:\n" + e); }
+                catch (e) { alert(T("Не вдалося експортувати PNG:\n") + e); }
             }
         }
         win.close();
@@ -2057,6 +2403,11 @@
     // Тест інтерфейсу без показу вікна.
     if ($.global.MSG_UITEST) {
         var log = [];
+        var tabNames = [];
+        for (var tbi = 0; tbi < tabs.children.length; tbi++) tabNames.push(tabs.children[tbi].text);
+        log.push("lang=" + LANG + " tabs=" + tabNames.join("/") + " metal=" + metalList.items[6].text +
+                 " corners=" + cornerList.items[5].text + " apply=" + applyBtn.text + " bg=" + bgModeList.items[2].text +
+                 " preset=" + presetList.items[1].text + " langList=" + langList.selection.text);
         log.push("fonts=" + familyNames.length + " font=" + (selectedFont() ? selectedFont().name : "none"));
         for (var pt = 1; pt < presetList.items.length; pt++) {
             if (presetList.items[pt].type === "separator") continue;
@@ -2067,7 +2418,7 @@
         }
         // Пресет "Власний" + форма/формат
         for (var pc = 0; pc < presetList.items.length; pc++) {
-            if (/^Власний/.test(presetList.items[pc].text)) { presetList.selection = pc; break; }
+            if (/^(Власний|Custom)/.test(presetList.items[pc].text)) { presetList.selection = pc; break; }
         }
         var rc = readUI().S;
         log.push("Власний: frameSize=" + rc.frameSize + " tab=" + tabs.selection.text + " customPanel=" + customPanel.enabled);
@@ -2100,4 +2451,7 @@
 
     win.center();
     win.show();
+    if (relaunch) {
+        try { $.evalFile(new File($.fileName)); } catch (eR) { alert(eR); }
+    }
 })();

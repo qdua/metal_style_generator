@@ -1,0 +1,275 @@
+/* Metal Style Generator — панель у стилі рідних панелей Illustrator.
+   Кольори теми підставляє panel.js з налаштувань Illustrator. */
+
+:root {
+  --bg: #323232;
+  --fg: #d6d6d6;
+  --fg-dim: #9a9a9a;
+  --ctrl: #3e3e3e;
+  --ctrl-hover: #474747;
+  --border: #252525;
+  --line: #2a2a2a;
+  --accent: #d8a520;
+  --accent-fg: #1d1606;
+  --error: #ff7b6b;
+  --ok: #9fd37f;
+  --label-w: 80px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  overflow-x: hidden;
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font: 12px/1.35 -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+body { display: flex; flex-direction: column; }
+
+main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px 6px;
+}
+
+/* ---------- Метали ---------- */
+.metals {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  padding: 2px 0 12px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 10px;
+}
+.metal-chip {
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.35);
+  transition: transform .12s;
+}
+.metal-chip:hover { transform: scale(1.12); }
+.metal-chip.active { border-color: var(--fg); }
+
+/* ---------- Рядки форми ---------- */
+.row {
+  display: grid;
+  grid-template-columns: var(--label-w) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+.row > label:first-child {
+  text-align: right;
+  color: var(--fg-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row.three { grid-template-columns: var(--label-w) minmax(0, 1fr) auto minmax(0, 1fr); }
+.row.three > label:nth-child(3) { color: var(--fg-dim); }
+.row.color { grid-template-columns: var(--label-w) 34px minmax(0, 1fr); }
+
+.tools { display: flex; gap: 3px; }
+
+input[type=text], input[type=number], input[type=search], select {
+  width: 100%;
+  min-width: 0;
+  height: 24px;
+  padding: 0 7px;
+  background: var(--ctrl);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+input:focus, select:focus { border-color: var(--accent); }
+input:disabled, select:disabled, button:disabled { opacity: .45; }
+select { padding-right: 4px; }
+
+input[type=color] {
+  width: 34px; height: 24px;
+  padding: 1px;
+  background: var(--ctrl);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+button {
+  height: 26px;
+  padding: 0 12px;
+  background: var(--ctrl);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { background: var(--ctrl-hover); }
+button.icon { width: 26px; padding: 0; font-size: 14px; }
+button.primary {
+  background: linear-gradient(#f0c64a, #c98f10);
+  color: var(--accent-fg);
+  border-color: #8a6208;
+  font-weight: 600;
+}
+button.primary:hover:not(:disabled) { background: linear-gradient(#f7d465, #d49a18); }
+
+/* Сегментований перемикач */
+.seg { display: flex; }
+.seg button {
+  flex: 1;
+  min-width: 0;
+  border-radius: 0;
+  margin-left: -1px;
+  padding: 0 4px;
+}
+.seg button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 4px 4px 0; }
+.seg button.active { background: var(--accent); color: var(--accent-fg); border-color: #8a6208; }
+
+/* Чекбокси й радіо */
+.check { display: inline-flex; align-items: flex-start; gap: 5px; cursor: pointer; min-width: 0; line-height: 15px; }
+.check input { margin: 1px 0 0; flex: none; accent-color: var(--accent); }
+.status-row .check { white-space: nowrap; align-items: center; }
+.status-row .check input { margin: 0; }
+.checks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 5px 8px;
+  margin: 8px 0 4px calc(var(--label-w) + 6px);
+}
+.checks .wide, .box > .check.wide { grid-column: 1 / -1; }
+.box > .check.wide { margin: 4px 0 2px calc(var(--label-w) + 6px); display: flex; }
+.radios { display: flex; gap: 12px; flex-wrap: wrap; }
+
+/* Рядки тексту */
+.lines-head, .line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 58px;
+  gap: 6px;
+  margin-left: calc(var(--label-w) + 6px);
+}
+.lines-head { color: var(--fg-dim); font-size: 11px; margin-top: 8px; }
+.line { margin-top: 4px; }
+
+/* Розділи */
+details {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 4px;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 6px 0 4px;
+  list-style: none;
+  outline: none;
+}
+summary::-webkit-details-marker { display: none; }
+summary::before {
+  content: "▸";
+  display: inline-block;
+  width: 14px;
+  color: var(--fg-dim);
+  transition: transform .12s;
+}
+details[open] > summary::before { transform: rotate(90deg); }
+
+.box {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 2px 8px 6px 0;
+  margin: 6px 0;
+}
+
+.hint {
+  color: var(--fg-dim);
+  font-size: 11px;
+  margin: 4px 0 2px calc(var(--label-w) + 6px);
+  min-height: 14px;
+}
+
+.bg-preview {
+  height: 34px;
+  margin: 8px 0 2px calc(var(--label-w) + 6px);
+  border-radius: 5px;
+  border: 1px solid var(--border);
+}
+
+.hidden { display: none !important; }
+
+/* ---------- Низ ---------- */
+footer {
+  border-top: 1px solid var(--line);
+  padding: 6px 12px 10px;
+  background: var(--bg);
+}
+.status {
+  min-height: 16px;
+  font-size: 11px;
+  color: var(--fg-dim);
+  margin-bottom: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.status.error { color: var(--error); white-space: normal; }
+.status.ok { color: var(--ok); }
+.status.busy::before {
+  content: "";
+  display: inline-block;
+  width: 9px; height: 9px;
+  margin-right: 6px;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -1px;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.status-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.status-row .status { flex: 1; margin: 0; min-width: 0; }
+.actions { display: flex; align-items: center; gap: 6px; }
+.actions .primary { flex: 1; }
+
+/* Світла тема Illustrator */
+body.light {
+  --fg: #1f1f1f;
+  --fg-dim: #5c5c5c;
+  --ctrl: #ffffff;
+  --ctrl-hover: #f0f0f0;
+  --border: #b5b5b5;
+  --line: #c9c9c9;
+}
+
+/* Автор */
+.credit {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--fg-dim);
+}
+.credit a {
+  color: #ff5ca8;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.credit a:hover { text-decoration: underline; }
+.credit select { width: auto; height: 20px; font-size: 11px; padding: 0 4px; }

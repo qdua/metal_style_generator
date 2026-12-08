@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <title>Metal Style Generator</title>
+  <link rel="stylesheet" href="css/panel.css">
+</head>
+<body>
+  <main id="app">
+
+    <!-- Швидкий вибір металу -->
+    <div class="metals" id="metalChips" role="listbox" aria-label="Метал"></div>
+
+    <div class="row">
+      <label for="preset">Пресет:</label>
+      <select id="preset"></select>
+      <span class="tools">
+        <button id="presetSave" class="icon" title="Зберегти поточні налаштування як пресет">＋</button>
+        <button id="presetDel" class="icon" title="Видалити вибраний власний пресет">−</button>
+      </span>
+    </div>
+
+    <div class="row">
+      <label for="metal">Метал:</label>
+      <select id="metal"></select>
+    </div>
+
+    <div class="row">
+      <label>Створити:</label>
+      <div class="seg" id="mode">
+        <button data-v="0">Текст</button>
+        <button data-v="1">Рамку</button>
+        <button data-v="2">Обидва</button>
+      </div>
+    </div>
+
+    <!-- ТЕКСТ -->
+    <details id="secText" open>
+      <summary>Текст</summary>
+      <div class="row">
+        <label>Джерело:</label>
+        <div class="radios">
+          <label class="check"><input type="radio" name="source" value="lines" id="srcLines"> Рядки</label>
+          <label class="check"><input type="radio" name="source" value="selection" id="srcSel"> <span id="srcSelLabel">Виділений текст</span></label>
+        </div>
+      </div>
+      <div id="linesBox">
+        <div class="lines-head"><span>Рядок</span><span>pt</span></div>
+        <div class="line"><input type="text" class="lt"><input type="number" class="ls" min="6" max="1000"></div>
+        <div class="line"><input type="text" class="lt"><input type="number" class="ls" min="6" max="1000"></div>
+        <div class="line"><input type="text" class="lt"><input type="number" class="ls" min="6" max="1000"></div>
+        <div class="line"><input type="text" class="lt"><input type="number" class="ls" min="6" max="1000"></div>
+      </div>
+      <div id="fontBox">
+        <div class="row">
+          <label for="fontSearch">Шрифт:</label>
+          <input type="search" id="fontSearch" placeholder="Пошук: times, georgia…">
+        </div>
+        <div class="row">
+          <label for="family">Родина:</label>
+          <select id="family"></select>
+        </div>
+        <div class="row">
+          <label for="style">Накреслення:</label>
+          <select id="style"></select>
+        </div>
+        <div class="hint" id="fontInfo"></div>
+      </div>
+      <div class="row three">
+        <label for="tracking">Трекінг:</label>
+        <input type="number" id="tracking">
+        <label for="gap">Міжряддя:</label>
+        <input type="number" id="gap" min="0">
+      </div>
+      <div class="row">
+        <label for="depth">Об'єм:</label>
+        <select id="depth"><option>0</option><option>2</option><option>4</option><option>6</option><option>8</option></select>
+      </div>
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="bevel"> Фаска</label>
+        <label class="check"><input type="checkbox" id="glints"> Відблиски</label>
+        <label class="check"><input type="checkbox" id="glow"> Світіння</label>
+        <label class="check"><input type="checkbox" id="autoKern"> Автокернінг</label>
+        <label class="check wide"><input type="checkbox" id="keepEditable"> Зберегти редагований текст</label>
+      </div>
+    </details>
+
+    <!-- РАМКА -->
+    <details id="secFrame">
+      <summary>Рамка</summary>
+      <div class="row">
+        <label for="frameSize">Розмір:</label>
+        <select id="frameSize">
+          <option value="artboard">За монтажною областю</option>
+          <option value="custom">Власний</option>
+        </select>
+      </div>
+      <div id="customBox" class="box">
+        <div class="row">
+          <label for="shape">Форма:</label>
+          <select id="shape"></select>
+        </div>
+        <div class="row" id="sidesRow">
+          <label for="sides">Сторін:</label>
+          <input type="number" id="sides" min="3" max="24">
+        </div>
+        <div class="row three">
+          <label for="widthMM">Ширина, мм:</label>
+          <input type="number" id="widthMM" min="20" max="5000">
+          <label for="heightMM">Висота:</label>
+          <input type="number" id="heightMM" min="20" max="5000">
+        </div>
+        <div class="row">
+          <label for="format">Формат:</label>
+          <select id="format"></select>
+          <span class="tools"><button id="swap" class="icon" title="Поміняти ширину й висоту">⇄</button></span>
+        </div>
+        <label class="check wide"><input type="checkbox" id="fitArtboard"> Підігнати монтажну область під рамку</label>
+      </div>
+      <div class="row three">
+        <label for="thickness">Товщина:</label>
+        <input type="number" id="thickness" min="3">
+        <label for="margin">Відступ:</label>
+        <input type="number" id="margin" min="0">
+      </div>
+      <div class="row">
+        <label for="corners" id="cornersLabel">Кути:</label>
+        <select id="corners"></select>
+      </div>
+      <div class="row" id="radiusRow">
+        <label for="radius" id="radiusLabel">Радіус, pt:</label>
+        <input type="number" id="radius" min="0">
+      </div>
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="keyline"> Подвійний контур</label>
+        <label class="check"><input type="checkbox" id="frameGlints"> Відблиски</label>
+      </div>
+      <div class="hint" id="frameHint"></div>
+    </details>
+
+    <!-- ФОН -->
+    <details id="secBg">
+      <summary>Фон</summary>
+      <div class="row">
+        <label for="bgMode">Фон:</label>
+        <select id="bgMode"></select>
+      </div>
+      <div id="bgBox">
+        <div class="row">
+          <label for="bgArea">Область:</label>
+          <select id="bgArea"></select>
+        </div>
+        <div class="row color">
+          <label for="bgColor1Hex">Колір 1:</label>
+          <input type="color" id="bgColor1Pick">
+          <input type="text" id="bgColor1Hex" maxlength="7" spellcheck="false">
+        </div>
+        <div class="row color" id="bgColor2Row">
+          <label for="bgColor2Hex">Колір 2:</label>
+          <input type="color" id="bgColor2Pick">
+          <input type="text" id="bgColor2Hex" maxlength="7" spellcheck="false">
+        </div>
+        <div class="row" id="bgDirRow">
+          <label for="bgDir">Напрямок:</label>
+          <select id="bgDir"></select>
+        </div>
+        <div class="row">
+          <label for="bgPreset">Готові:</label>
+          <select id="bgPreset"></select>
+        </div>
+        <div class="bg-preview" id="bgPreview"></div>
+      </div>
+    </details>
+
+    <!-- ДРУК -->
+    <details id="secOut">
+      <summary>Друк і вивід</summary>
+      <div class="hint" id="docInfo"></div>
+      <div class="checks">
+        <label class="check wide"><input type="checkbox" id="foil"> Шар під фольгу (плашка «Foil»)</label>
+        <label class="check wide"><input type="checkbox" id="replace"> Замінювати попередній результат</label>
+      </div>
+    </details>
+  </main>
+
+  <footer>
+    <div class="status-row">
+      <div class="status" id="status"></div>
+      <label class="check" title="Автоматично перебудовувати після кожної зміни"><input type="checkbox" id="preview"> Перегляд</label>
+    </div>
+    <div class="actions">
+      <button id="clear" title="Видалити згенеровані об'єкти з документа">Очистити</button>
+      <button id="png" title="Експортувати монтажну область у PNG 300 dpi">PNG</button>
+      <button id="apply" class="primary">Застосувати</button>
+    </div>
+    <div class="credit">
+      <span>Developed by <a href="https://sparklingman.com" id="authorLink" title="sparklingman.com">sparklingman</a></span>
+      <select id="lang" title="Мова / Language">
+        <option value="uk">Українська</option>
+        <option value="en">English</option>
+      </select>
+    </div>
+  </footer>
+
+  <script src="js/cep.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/panel.js"></script>
+</body>
+</html>
