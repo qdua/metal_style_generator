@@ -9,8 +9,8 @@
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList>
-      <!-- Illustrator CC 2018 (22.0) і новіші -->
-      <Host Name="ILST" Version="[22.0,99.9]"/>
+      <!-- Illustrator CC 2019 (23.0) і новіші: потрібен CEP 9 -->
+      <Host Name="ILST" Version="[23.0,99.9]"/>
     </HostList>
     <LocaleList>
       <Locale Code="All"/>

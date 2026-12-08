@@ -6,7 +6,7 @@ A script for **Adobe Illustrator** that creates **vector metallic typography** a
 
 Everything the script creates is ordinary Illustrator vector artwork: you can edit it, scale it without loss of quality, print and export it.
 
-The interface is available in **Ukrainian** (default) and **English** — switch it with the **Українська / English** selector at the bottom of the script window or the panel.
+The interface is available in **Ukrainian** (default) and **English** — switch it at the bottom of the script window (**Українська / English**) or the panel (**UA | EN**).
 
 ## Examples
 
@@ -53,6 +53,7 @@ Chrome has its own gradient ("sky — dark horizon — ground"), like real chrom
 - **Fit the artboard** to a frame of the given size (+ margin) — a ready layout of the right format at once.
 - **Corners / ornaments**: square, rounded (with a radius), **chamfered** (cut at 45°, with a chamfer size — like a banner), diamonds, rosettes, squares. Rounded and chamfered are for rectangles. On a rhombus and polygons the ornaments sit on the vertices; on a circle — at the top, bottom, left and right.
 - **Double keyline** — a thin inner moulding of the same shape.
+- **Text auto-fit**: when text and frame are created together, text that is too large is scaled down automatically to fit inside the frame (taking the shape into account — rectangle, circle, rhombus, polygon).
 
 ### Background
 - **No background** (transparent) by default.
@@ -104,27 +105,85 @@ To use the script in English, open it and choose **English** in the language sel
 
 A persistent panel that docks with other Illustrator panels and collapses to an icon. Change the metal, the background colour or the frame size, press **Apply**, and the result is rebuilt — no need to reopen a window each time.
 
-**macOS** — from the repository folder in Terminal:
-```bash
-bash panel/install.sh
-```
-Restart Illustrator and open **Window → Extensions → Metal Style Generator**.
+<p align="center">
+  <a href="example/panel.png"><img src="example/panel.png" width="90%" alt="The Metal Style Generator panel in Illustrator"></a>
+</p>
 
-- The script copies the panel to `~/Library/Application Support/Adobe/CEP/extensions/` and enables unsigned extensions (`PlayerDebugMode`). Without it, Illustrator doesn't show third-party panels that aren't signed with a certificate.
-- After updating the repository, run `install.sh` again.
-- Uninstall: `bash panel/install.sh --uninstall`.
+#### Installing on macOS (automatic)
 
-**What the panel does:**
-- all the same settings as the script window: metal, text, frame, background, print;
-- metal swatches for quick selection;
-- **Preview** — rebuilds the result automatically after every change;
+1. Download the repository: on GitHub **Code → Download ZIP** and unzip it, or
+   ```bash
+   git clone https://github.com/qdua/metal_style_generator.git
+   ```
+2. Open **Terminal**, go to the repository folder and run the installer:
+   ```bash
+   cd metal_style_generator
+   bash panel/install.sh
+   ```
+3. **Restart Illustrator** (quit it completely and open it again).
+4. Open the panel: **Window → Extensions → Metal Style Generator**.
+
+What `install.sh` does:
+- copies the panel to `~/Library/Application Support/Adobe/CEP/extensions/com.metalstylegenerator.panel/` and puts the `Metal_Style_Generator.jsx` engine next to it;
+- enables unsigned extensions (`PlayerDebugMode`). Without it, Illustrator doesn't show third-party panels that aren't signed with an Adobe certificate. No administrator password is needed.
+
+#### Installing manually (macOS and Windows)
+
+1. Create a folder named `com.metalstylegenerator.panel` in the extensions folder:
+   - **macOS**: `~/Library/Application Support/Adobe/CEP/extensions/`
+   - **Windows**: `%APPDATA%\Adobe\CEP\extensions\` (paste this path into the File Explorer address bar)
+2. Copy the **contents** of the repository's `panel/` folder into it (`CSXS`, `css`, `icons`, `js`, `jsx`, `index.html`).
+3. Copy `Metal_Style_Generator.jsx` from the repository root into its `jsx/` subfolder.
+   You should end up with `…/com.metalstylegenerator.panel/jsx/Metal_Style_Generator.jsx` next to `host.jsx`.
+4. Enable unsigned extensions:
+   - **macOS** (Terminal):
+     ```bash
+     for v in 9 10 11 12 13; do defaults write com.adobe.CSXS.$v PlayerDebugMode 1; done
+     ```
+   - **Windows** (`cmd` command prompt):
+     ```
+     for %v in (9 10 11 12 13) do reg add HKCU\Software\Adobe\CSXS.%v /v PlayerDebugMode /t REG_SZ /d 1 /f
+     ```
+5. Restart Illustrator → **Window → Extensions → Metal Style Generator**.
+
+> The panel hasn't been tested on Windows, but it uses the same technology (CEP), so it should work.
+
+#### Setting the panel up
+
+- **Dock it**: drag the "Metal Style Generator" tab by its title onto the panel column on the right — a blue line appears; release.
+- **Collapse to an icon**: click **»** in the panel column header — the panel becomes a button with its name, like Image Trace. Click the button to expand it.
+- **Size**: drag the panel edge (width 260–600 px).
+- **Workspace**: to have the panel open in the same place every time, save a workspace: **Window → Workspace → New Workspace…**
+- **Language**: the **UA | EN** toggle at the bottom of the panel.
+- **Theme**: the panel colours follow the Illustrator theme automatically (**Settings → User Interface → Brightness**).
+
+#### Using the panel
+
+1. Open a document and activate the artboard you need.
+2. Choose a **metal** (the swatches at the top or the list) and what to **create**: text, frame or both.
+3. Expand the sections you need — **Text**, **Frame**, **Background**, **Print & output** — and change the settings (the same as in the script window, see below).
+4. Press **Apply**. Pressing it again replaces the previous result.
+5. Turn on **Preview** and the result rebuilds itself after every change (handy for trying metals and colours; large texts take a few seconds to generate).
+
+Buttons and features:
 - **Clear** removes the generated artwork and restores the original selected text;
-- **PNG** — exports the artboard at 300 dpi;
-- **text lines**: 2 to start with, **"＋ Add line"** adds up to 10, ✕ removes a line;
-- your own presets (＋ / − buttons);
-- a **Українська / English** language selector at the bottom of the panel;
-- the selected text is remembered: apply, change the metal and apply again without reselecting;
-- adapts to the dark or light Illustrator theme.
+- **PNG** exports the active artboard at 300 dpi with transparency;
+- **text lines**: 2 to start with, **"＋ Add line"** adds up to 10, **✕** removes a line;
+- **presets**: built-in + your own (**＋** saves the current settings, **−** deletes your preset);
+- the **selected text** is remembered: apply, change the metal and apply again without reselecting;
+- the panel remembers the last settings between Illustrator sessions.
+
+#### Updating and uninstalling
+
+- **Update**: get the new version of the repository (`git pull` or a new ZIP), run `bash panel/install.sh` again and reopen the panel (or restart Illustrator). For a manual install, replace the files in the extension folder.
+- **Uninstall**: `bash panel/install.sh --uninstall`, or just delete the `com.metalstylegenerator.panel` folder from the extensions folder.
+
+#### If the panel doesn't appear
+
+- **No item in Window → Extensions** — Illustrator wasn't restarted after installation, or `PlayerDebugMode` isn't enabled (step 4 of the manual install). Check it and restart Illustrator.
+- **The panel is empty or says "Could not start the engine"** — `Metal_Style_Generator.jsx` is missing from the extension's `jsx/` folder. Run `install.sh` again or copy the file manually.
+- **If generation reports an error** — a technical report is saved to `MetalStyleGenerator/last-error.txt` in the user data folder (`~/Library/Application Support/` on macOS, `%APPDATA%` on Windows). Attach it when reporting the problem.
+- **Window → Extensions is greyed out** — older Illustrator versions (before CC 2019) don't support the panel; use the script (option 1).
 
 ### Option 3 — without installing
 
@@ -192,6 +251,7 @@ Scripts in the menu can't be given a shortcut directly, but you can do it throug
 ### Tips
 - **Bold serif fonts** look best: Times New Roman Bold, Georgia Bold, Playfair Display Black, Cormorant Bold, Trajan Bold. On thin fonts the rim "eats" the stroke — increase the size.
 - To change the text after generation: ungroup the result or find the object "Редагований текст (прихований)" (hidden editable text) in the Layers panel, show it (**Object → Show All**), edit it and run the script again with "Replace the result" on.
+- **Layers**: the result is created on the active layer. If it is locked, hidden or a template, the first suitable layer is used, or a new "Metal Style" layer. Isolation mode (double-clicking a group) is exited automatically before generation.
 - For foil stamping at the print shop: show the **"Фольга — тиснення"** layer and hide the others — it is a separate plate.
 
 > Object and layer names created in the document (e.g. "Фольга — тиснення") stay in Ukrainian in both interface languages.
@@ -217,7 +277,7 @@ Scripts in the menu can't be given a shortcut directly, but you can do it throug
 Metal_Style_Generator.jsx        — the script (and the engine for the panel)
 panel/                           — the Illustrator panel (CEP): HTML/CSS/JS interface,
                                    jsx/host.jsx — bridge to the engine, install.sh — installer
-example/                         — example works (diploma, certificate, letter of thanks) as PNG
+example/                         — example works (diploma, certificate, letter of thanks) and a panel screenshot
 README.md                        — description in Ukrainian
 README.en.md                     — description in English
 ```

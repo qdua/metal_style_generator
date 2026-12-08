@@ -275,6 +275,7 @@
         if (fonts.length) selectFont(S.font);
         $("tracking").value = S.tracking; $("gap").value = S.gap;
         $("depth").value = String(S.depth);
+        if ($("depth").selectedIndex < 0) $("depth").value = "4";   // нестандартне значення з пресета
         ["bevel", "glints", "glow", "autoKern", "keepEditable", "keyline", "frameGlints",
          "fitArtboard", "foil", "replace"].forEach(function (k) { $(k).checked = !!S[k]; });
         $("thickness").value = S.thickness; $("margin").value = S.margin;
@@ -308,6 +309,7 @@
         S.font = $("style").value || pendingFont || S.font;
         S.tracking = num("tracking"); S.gap = num("gap");
         S.depth = parseInt($("depth").value, 10);
+        if (isNaN(S.depth)) S.depth = 4;
         ["bevel", "glints", "glow", "autoKern", "keepEditable", "keyline", "frameGlints",
          "fitArtboard", "foil", "replace"].forEach(function (k) { S[k] = $(k).checked; });
         S.thickness = num("thickness"); S.margin = num("margin");
@@ -324,9 +326,7 @@
         if (S.mode !== 1) {
             if (isNaN(S.tracking)) err.push(t("Трекінг має бути числом."));
             if (isNaN(S.gap) || S.gap < 0) err.push(t("Міжряддя ≥ 0."));
-            if (S.source === "selection" && docState.selText === 0) {
-                // Рушій сам візьме збережені оригінали з попереднього застосування.
-            }
+            // Джерело «виділений текст» без виділення: рушій візьме оригінали з попереднього застосування.
         }
         if (S.mode !== 0) {
             if (isNaN(S.thickness) || S.thickness < 3) err.push(t("Товщина рамки ≥ 3 pt."));
@@ -389,7 +389,7 @@
 
         $("docInfo").textContent = !docState.hasDoc ? t("Немає відкритого документа.")
             : t("Документ: ") + (docState.name || "") + " · " + (docState.cmyk ? t("CMYK (кольори конвертуються для друку)") : "RGB");
-        $("apply").disabled = !docState.hasDoc && CEP.available;
+        $("apply").disabled = busy || (!docState.hasDoc && CEP.available);
     }
 
     function setDisabled(container, off) {
@@ -547,28 +547,40 @@
             busy = false;
             $("apply").disabled = false;
             if (/^ok/.test(res)) {
-                var t = res.split(":")[1];
-                setStatus(t("Готово") + (t ? t(" за ") + t + t(" с") : "") + ".", "ok");
+                var secs = res.split(":")[1];
+                setStatus(t("Готово") + (secs ? t(" за ") + secs + t(" с") : "") + ".", "ok");
             } else {
                 setStatus(String(res).replace(/^error:/, t("Помилка: ")), "error");
             }
             refreshDoc();
             if (pending) { pending = false; apply(); }
+        }).catch(function (e) {
+            // Будь-яка помилка в обробці відповіді не повинна лишати вічне «Генерую…».
+            busy = false;
+            $("apply").disabled = false;
+            showFailure(e);
         });
+    }
+
+    function showFailure(e) {
+        setStatus(t("Помилка: ") + (e && e.message ? e.message : e), "error");
     }
 
     function clearResults() {
+        if (busy) return;
         CEP.call("msgClear").then(function (res) {
             if (/^ok/.test(res)) setStatus(t("Видалено об'єктів: ") + res.split(":")[1] + ".", "ok");
             else setStatus(String(res).replace(/^error:/, t("Помилка: ")), "error");
-        });
+            refreshDoc();
+        }).catch(showFailure);
     }
 
     function exportPng() {
+        if (busy) return;
         CEP.call("msgExportPNG").then(function (res) {
             if (/^ok/.test(res)) setStatus(t("PNG збережено: ") + res.slice(3), "ok");
             else if (res !== "cancel") setStatus(String(res).replace(/^error:/, t("Помилка: ")), "error");
-        });
+        }).catch(showFailure);
     }
 
     // Будь-яка зміна: зберегти налаштування, оновити поля, за потреби — перегляд.
@@ -636,7 +648,7 @@
             var F = info.formats[$("format").selectedIndex];
             if (F && F.length > 1) {
                 var landscape = num("widthMM") > num("heightMM"), w = F[1], h = F[2];
-                if (landscape && w < h) { var t = w; w = h; h = t; }
+                if (landscape && w < h) { var tmp = w; w = h; h = tmp; }
                 $("widthMM").value = w; $("heightMM").value = h;
                 if (/^(Коло|Circle)/.test(F[0])) $("shape").selectedIndex = 2;
             }

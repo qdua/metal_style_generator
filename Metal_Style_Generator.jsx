@@ -537,7 +537,7 @@
 
     function addGlint(parent, cx, cy, w, h, gradient, opacity, name) {
         var d = Math.max(w, h);
-        var c = doc.pathItems.ellipse(cy + d / 2, cx - d / 2, d, d);
+        var c = doc.activeLayer.pathItems.ellipse(cy + d / 2, cx - d / 2, d, d);
         c.stroked = false;
         setGradientFill(c, gradient);
         c.resize(w / d * 100, h / d * 100, true, true, true, true, true, Transformation.CENTER);
@@ -856,7 +856,7 @@
     }
 
     function outlineText(text, font, size, tracking) {
-        var tf = doc.textFrames.add();
+        var tf = doc.activeLayer.textFrames.add();
         tf.contents = text;
         var ca = tf.textRange.characterAttributes;
         ca.textFont = font; ca.size = size; ca.tracking = tracking;
@@ -1073,7 +1073,7 @@
 
     // Кільце між контурами форми на відстанях in0 та in1 від краю.
     function ringPath(parent, sh, in0, in1, name) {
-        var cp = doc.compoundPathItems.add();
+        var cp = doc.activeLayer.compoundPathItems.add();
         var o = shapePath(cp, sh, in0);
         var n = shapePath(cp, sh, in1);
         try { o.evenodd = true; n.evenodd = true; } catch (e) {}
@@ -1396,10 +1396,10 @@
             var p;
             if (S.bgArea === 0) {
                 // Під внутрішню половину багета — щоб між фоном і рамкою не було щілини.
-                p = shapePath(doc, frameShape(S), S.mode !== 0 ? S.thickness * 0.5 : 0);
+                p = shapePath(doc.activeLayer, frameShape(S), S.mode !== 0 ? S.thickness * 0.5 : 0);
             } else {
                 var a = artboardInfo();
-                p = doc.pathItems.rectangle(a.top, a.left, a.width, a.height);
+                p = doc.activeLayer.pathItems.rectangle(a.top, a.left, a.width, a.height);
             }
             p.stroked = false;
             p.name = "Фон";
@@ -1468,11 +1468,71 @@
     // Заміна попередніх результатів
     // ==================================================================
 
+    // Illustrator не дає змінювати вміст прихованого шару (а шар фольги після
+    // побудови прихований), тож на час видалення шар тимчасово показуємо.
+    function removeItem(it) {
+        var L = null, wasHidden = false;
+        try { L = it.layer; wasHidden = !L.visible; if (wasHidden) L.visible = true; } catch (e) {}
+        var ok = false;
+        try { it.remove(); ok = true; } catch (e2) {}
+        if (L && wasHidden) { try { L.visible = false; } catch (e3) {} }
+        return ok;
+    }
+
+    // Чи можна змінювати шар: він і всі батьківські шари видимі, не заблоковані
+    // й не є шаблонами (шаблони не друкуються й не експортуються).
+    function layerEditable(L) {
+        try {
+            for (var x = L; x && x.typename === "Layer"; x = x.parent) {
+                if (x.locked || !x.visible || x.isTemplate) return false;
+            }
+            return true;
+        } catch (e) { return false; }
+    }
+
+    var OWN_LAYER = "Metal Style";
+
+    // Підготувати документ до побудови: вийти з режиму ізоляції (у ньому
+    // Illustrator не дає змінювати решту документа) і вибрати шар, у який
+    // можна писати. Якщо придатного немає — створюється шар «Metal Style».
+    function prepareTarget() {
+        try {
+            if (/isolation|ізоляц/i.test(doc.activeLayer.name)) app.executeMenuCommand("exitFocus");
+        } catch (eI) {}
+        try { app.executeMenuCommand("exitFocus"); } catch (eF) {}
+        try { doc.selection = null; } catch (eS) {}
+        var L = null;
+        try { L = doc.activeLayer; } catch (eA) {}
+        if (L && layerEditable(L) && !/isolation|ізоляц/i.test(L.name)) return L;
+        for (var i = 0; i < doc.layers.length; i++) {
+            if (doc.layers[i].name !== FOIL_LAYER && layerEditable(doc.layers[i])) { L = doc.layers[i]; break; }
+            L = null;
+        }
+        if (!L) {
+            L = doc.layers.add();
+            L.name = OWN_LAYER;
+        }
+        doc.activeLayer = L;
+        return L;
+    }
+
+    // Усі шари й підшари документа (результат може бути на підшарі).
+    function allLayers() {
+        var out = [];
+        function walk(col) { for (var i = 0; i < col.length; i++) { out.push(col[i]); walk(col[i].layers); } }
+        walk(doc.layers);
+        return out;
+    }
+
     function removeTagged() {
-        var removed = 0;
-        for (var l = 0; l < doc.layers.length; l++) {
-            var L = doc.layers[l];
+        var removed = 0, active = null;
+        try { active = doc.activeLayer; } catch (eA) {}
+        var layers = allLayers();
+        for (var l = 0; l < layers.length; l++) {
+            var L = layers[l];
             if (L.locked) continue;
+            var wasHidden = !L.visible;
+            if (wasHidden) { try { L.visible = true; } catch (eV) {} }
             for (var i = L.pageItems.length - 1; i >= 0; i--) {
                 var it = L.pageItems[i], n = "";
                 try { n = it.note; } catch (e) {}
@@ -1480,12 +1540,77 @@
                     try { it.remove(); removed++; } catch (e2) {}
                 }
             }
+            if (wasHidden) { try { L.visible = false; } catch (eH) {} }
         }
+        // Показ/приховування шару може змінити активний шар — повертаємо як було.
+        if (active) { try { doc.activeLayer = active; } catch (eR) {} }
         return removed;
     }
 
+    // Технічний звіт про невдалу генерацію — щоб причину можна було знайти.
+    function writeErrorLog(err, S) {
+        try {
+            var f = new File(Folder.userData + "/MetalStyleGenerator/last-error.txt");
+            if (!f.parent.exists) f.parent.create();
+            f.encoding = "UTF-8";
+            if (!f.open("w")) return;
+            var L = null, chain = [];
+            try { for (L = doc.activeLayer; L && L.typename === "Layer"; L = L.parent) chain.push(L.name + " (visible=" + L.visible + ", locked=" + L.locked + ", template=" + L.isTemplate + ")"); } catch (e1) {}
+            f.writeln(APP_NAME + " " + VERSION + " — " + new Date());
+            f.writeln("Illustrator " + app.version + ", " + $.os);
+            f.writeln("Error: " + err + (err && err.line ? " (line " + err.line + ")" : ""));
+            try { f.writeln("Document: " + doc.name + ", " + doc.documentColorSpace + ", layers=" + doc.layers.length + ", selection=" + (doc.selection ? doc.selection.length : 0)); } catch (e2) {}
+            f.writeln("Active layer: " + chain.join(" < "));
+            try { f.writeln("Stack:\n" + $.stack); } catch (e3) {}
+            try { f.writeln("Settings: " + S.toSource()); } catch (e4) {}
+            f.close();
+        } catch (e) {}
+    }
+
     function removeItems(items) {
-        for (var i = 0; i < items.length; i++) { try { items[i].remove(); } catch (e) {} }
+        for (var i = 0; i < items.length; i++) removeItem(items[i]);
+    }
+
+    // Наскільки зменшити рядки, щоб текст уміщався всередині рамки (1 — не треба).
+    // Міряємо простий текст у кривих (швидко), а оздоблений будуємо один раз.
+    function textFitScale(S) {
+        var sh = frameShape(S), t = S.thickness;
+        var w = sh.w - 2 * t, h = sh.h - 2 * t;
+        // Частка внутрішнього простору, придатна для тексту, залежно від форми.
+        var k = 0.86;
+        if (isCustom(S)) {
+            if (S.shape === 1) k = 0.46;
+            else if (S.shape === 2) k = 0.66;
+            else if (S.shape === 3) k = S.sides <= 3 ? 0.36 : (S.sides <= 5 ? 0.52 : 0.68);
+        }
+        if (w <= 0 || h <= 0) return 1;
+        var font = resolveFont(S.font), maxW = 0, total = 0, n = 0, maxSize = 0;
+        for (var i = 0; i < S.lines.length; i++) {
+            var L = S.lines[i];
+            if (!L.text) continue;
+            var sz = L.size > 0 ? L.size : 100;
+            var tf = doc.activeLayer.textFrames.add();
+            try {
+                tf.contents = L.text;
+                var ca = tf.textRange.characterAttributes;
+                ca.textFont = font; ca.size = sz; ca.tracking = S.tracking;
+                var ol = tf.createOutline();
+                var b = ol.geometricBounds;
+                maxW = Math.max(maxW, b[2] - b[0]);
+                total += b[1] - b[3];
+                ol.remove();
+            } catch (e) {
+                try { tf.remove(); } catch (e2) {}
+                return 1;
+            }
+            maxSize = Math.max(maxSize, sz);
+            n++;
+        }
+        if (!n) return 1;
+        total += S.gap * (n - 1);
+        // Обідок, контур, об'єм і світіння додають до габаритів.
+        var pad = maxSize * (0.1 + (S.depth || 0) * 0.006) + (S.glow ? maxSize * 0.08 : 0);
+        return Math.min(1, (w * k) / (maxW + pad), (h * k) / (total + pad));
     }
 
     // ==================================================================
@@ -1493,9 +1618,7 @@
     // ==================================================================
 
     function runJob(S, selFrames) {
-        if (doc.activeLayer.locked || !doc.activeLayer.visible) {
-            throw new Error(T("Активний шар заблоковано або приховано. Оберіть інший шар."));
-        }
+        prepareTarget();
         var created = [];
         var oldCS = app.coordinateSystem;
         app.coordinateSystem = CoordinateSystem.DOCUMENTCOORDINATESYSTEM;
@@ -1520,9 +1643,20 @@
             }
             if (S.bgMode > 0) created.push(makeBackground(S));
             if (S.mode !== 1) {
-                created.push(S.source === "selection"
-                    ? makeTextFromSelection(selFrames || [], P, G, opt)
-                    : makeTextFromLines(S, P, G, opt));
+                if (S.source === "selection") {
+                    created.push(makeTextFromSelection(selFrames || [], P, G, opt));
+                } else {
+                    // Текст разом із рамкою: завеликий текст зменшуємо, щоб він уміщався
+                    // всередині рамки (до побудови — обідок і відблиски пропорційні).
+                    var TSet = S;
+                    var fit = S.mode === 2 ? textFitScale(S) : 1;
+                    if (fit < 0.98) {
+                        TSet = clone(S);
+                        for (var li = 0; li < TSet.lines.length; li++) TSet.lines[li].size = Math.max(4, TSet.lines[li].size * fit);
+                        TSet.gap = TSet.gap * fit;
+                    }
+                    created.push(makeTextFromLines(TSet, P, G, opt));
+                }
             }
             prof("text");
             if (S.mode !== 0) created.push(makeFrame(S, P, G, opt));
@@ -1694,10 +1828,12 @@
             if (JS.mode !== 1 && JS.source === "selection" && !frames.length) frames = findTaggedSources();
             if (JS.mode !== 1 && JS.source === "selection" && !frames.length)
                 throw new Error(T("Немає виділеного тексту. Виділіть текст у документі або оберіть джерело «Рядки»."));
+            prepareTarget();
             if (JS.replace) removeTagged();
             runJob(JS, frames);
             $.global.MSG_RESULT = "ok";
         } catch (eJob) {
+            writeErrorLog(eJob, JS);
             var msg = String(eJob.message || eJob);
             // Номер рядка — лише для неочікуваних (не наших) помилок.
             // «Наші» помилки (зрозумілі повідомлення) — без номера рядка.
@@ -2356,6 +2492,7 @@
         try {
             removeItems(sessionItems);
             sessionItems = [];
+            prepareTarget();
             if (firstRun && S.replace) removeTagged();
             firstRun = false;
             sessionItems = runJob(S, selFrames);
@@ -2363,6 +2500,7 @@
             saveStore(store);
             return true;
         } catch (err) {
+            writeErrorLog(err, S);
             alert(T("Помилка під час генерації:\n") + err + (err.line ? T(" (рядок ") + err.line + ")" : ""));
             return false;
         }
