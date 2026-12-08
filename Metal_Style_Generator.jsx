@@ -735,16 +735,119 @@
     // РАМКА
     // ==================================================================
 
+    var MM = 72 / 25.4;   // 1 мм у пунктах
+
+    // ---- Форми рамки ----
+    // sh: { kind: "rect" | "ellipse" | "poly", cx, cy, w, h, radius, pts }
+    // Усі контури будуються як "форма, зміщена всередину на d".
+
+    function polyArea(pts) {
+        var a = 0, n = pts.length;
+        for (var i = 0; i < n; i++) {
+            var j = (i + 1) % n;
+            a += pts[i][0] * pts[j][1] - pts[j][0] * pts[i][1];
+        }
+        return a / 2;
+    }
+
+    // Зміщення опуклого багатокутника всередину на d (паралельні сторони).
+    function offsetPolygon(pts, d) {
+        var n = pts.length, i;
+        if (!d) return pts.slice(0);
+        var ccw = polyArea(pts) > 0, lines = [];
+        for (i = 0; i < n; i++) {
+            var a = pts[i], b = pts[(i + 1) % n];
+            var dx = b[0] - a[0], dy = b[1] - a[1], L = Math.sqrt(dx * dx + dy * dy) || 1;
+            var ux = dx / L, uy = dy / L;
+            var nx = ccw ? -uy : uy, ny = ccw ? ux : -ux;
+            lines.push({ px: a[0] + nx * d, py: a[1] + ny * d, ux: ux, uy: uy });
+        }
+        var out = [];
+        for (i = 0; i < n; i++) {
+            var L1 = lines[(i - 1 + n) % n], L2 = lines[i];
+            var cross = L1.ux * L2.uy - L1.uy * L2.ux;
+            if (Math.abs(cross) < 1e-9) { out.push([L2.px, L2.py]); continue; }
+            var t = ((L2.px - L1.px) * L2.uy - (L2.py - L1.py) * L2.ux) / cross;
+            out.push([L1.px + t * L1.ux, L1.py + t * L1.uy]);
+        }
+        return out;
+    }
+
+    // Чи лишається форма коректною після зміщення на d.
+    function shapeValidAt(sh, d) {
+        if (sh.kind === "poly") {
+            var a0 = polyArea(sh.pts), a1 = polyArea(offsetPolygon(sh.pts, d));
+            return a0 * a1 > 0 && Math.abs(a1) > Math.abs(a0) * 0.02;
+        }
+        return sh.w - 2 * d > 1 && sh.h - 2 * d > 1;
+    }
+
     function rectPath(container, top, left, w, h, r) {
         if (r > 0.05) return container.pathItems.roundedRectangle(top, left, w, h, r, r);
         return container.pathItems.rectangle(top, left, w, h);
     }
 
-    // Кільце між вкладеними прямокутниками; radius — радіус зовнішнього краю.
-    function ringPath(parent, L, T, W, H, in0, in1, radius, name) {
+    function shapePath(container, sh, d) {
+        var w = sh.w - 2 * d, h = sh.h - 2 * d;
+        var top = sh.cy + h / 2, left = sh.cx - w / 2;
+        if (sh.kind === "ellipse") return container.pathItems.ellipse(top, left, w, h);
+        if (sh.kind === "poly") {
+            var p = container.pathItems.add();
+            p.setEntirePath(offsetPolygon(sh.pts, d));
+            p.closed = true;
+            return p;
+        }
+        return rectPath(container, top, left, w, h, Math.max(0, (sh.radius || 0) - d));
+    }
+
+    // Ламана середньої лінії форми на відстані d від краю (для відблисків).
+    function shapePolyline(sh, d) {
+        var out = [], i;
+        if (sh.kind === "poly") return offsetPolygon(sh.pts, d);
+        var w = sh.w / 2 - d, h = sh.h / 2 - d;
+        if (sh.kind === "ellipse") {
+            for (i = 0; i < 120; i++) {
+                var a = Math.PI / 2 - i / 120 * Math.PI * 2;   // за годинниковою від верху
+                out.push([sh.cx + Math.cos(a) * w, sh.cy + Math.sin(a) * h]);
+            }
+            return out;
+        }
+        return [[sh.cx - w, sh.cy + h], [sh.cx + w, sh.cy + h], [sh.cx + w, sh.cy - h], [sh.cx - w, sh.cy - h]];
+    }
+
+    // Точки для декоративних елементів (середина товщини багета).
+    function shapeCorners(sh, t) {
+        var c = t / 2;
+        if (sh.kind === "poly") return offsetPolygon(sh.pts, c);
+        var w = sh.w / 2 - c, h = sh.h / 2 - c;
+        if (sh.kind === "ellipse") {
+            return [[sh.cx, sh.cy + h], [sh.cx + w, sh.cy], [sh.cx, sh.cy - h], [sh.cx - w, sh.cy]];
+        }
+        return [[sh.cx - w, sh.cy + h], [sh.cx + w, sh.cy + h], [sh.cx + w, sh.cy - h], [sh.cx - w, sh.cy - h]];
+    }
+
+    // Вершини правильного багатокутника / ромба, вписані в прямокутник w × h.
+    function polygonPoints(cx, cy, w, h, sides) {
+        var n = Math.max(3, sides), start = Math.PI / 2 + (n % 2 === 0 ? Math.PI / n : 0);
+        var u = [], i, minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+        for (i = 0; i < n; i++) {
+            var a = start - i * 2 * Math.PI / n;
+            var x = Math.cos(a), y = Math.sin(a);
+            u.push([x, y]);
+            minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+            minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+        }
+        var sx = w / (maxX - minX), sy = h / (maxY - minY);
+        var ox = (minX + maxX) / 2, oy = (minY + maxY) / 2, pts = [];
+        for (i = 0; i < n; i++) pts.push([cx + (u[i][0] - ox) * sx, cy + (u[i][1] - oy) * sy]);
+        return pts;
+    }
+
+    // Кільце між контурами форми на відстанях in0 та in1 від краю.
+    function ringPath(parent, sh, in0, in1, name) {
         var cp = doc.compoundPathItems.add();
-        var o = rectPath(cp, T - in0, L + in0, W - 2 * in0, H - 2 * in0, Math.max(0, radius - in0));
-        var n = rectPath(cp, T - in1, L + in1, W - 2 * in1, H - 2 * in1, Math.max(0, radius - in1));
+        var o = shapePath(cp, sh, in0);
+        var n = shapePath(cp, sh, in1);
         try { o.evenodd = true; n.evenodd = true; } catch (e) {}
         try { n.polarity = PolarityValues.NEGATIVE; } catch (e2) {}
         cp.name = name;
@@ -766,14 +869,49 @@
         setGradientFill(largestSubPath(cp), gradient, angle);
     }
 
-    function buildMolding(parent, L, T, W, H, thick, radius, prof, bandsHint, label) {
+    // Багет: смуги профілю від відстані start до start + thick.
+    function buildMolding(parent, sh, start, thick, prof, bandsHint, label) {
         var bands = Math.max(12, Math.min(48, bandsHint));
         var step = thick / bands;
         for (var i = 0; i < bands; i++) {
-            var in0 = i * step;
-            var in1 = (i === bands - 1) ? thick : (i + 1) * step + Math.min(0.25, step * 0.5);
-            var r = ringPath(parent, L, T, W, H, in0, in1, radius, label + " — смуга " + (i + 1));
+            var in0 = start + i * step;
+            var in1 = start + ((i === bands - 1) ? thick : (i + 1) * step + Math.min(0.25, step * 0.5));
+            var r = ringPath(parent, sh, in0, in1, label + " — смуга " + (i + 1));
             ringFill(r, col(sampleProfile(prof, (i + 0.5) / bands)));
+        }
+    }
+
+    // Відблиски вздовж контуру, повернуті за напрямком сторони.
+    function shapeGlints(parent, sh, t, G, avoid, avoidR) {
+        var pts = shapePolyline(sh, t * 0.6), n = pts.length, segs = [], per = 0, i;
+        for (i = 0; i < n; i++) {
+            var a = pts[i], b = pts[(i + 1) % n];
+            var L = Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]));
+            segs.push({ a: a, b: b, L: L, s: per });
+            per += L;
+        }
+        var count = Math.max(4, Math.round(per / (t * 15)));
+        var len = t * 4.2, thin = t * 1.05;
+        for (i = 0; i < count; i++) {
+            var f = (i + 0.5) / count + (jitter(i * 3 + 7) - 0.5) * (0.5 / count);
+            var dist = ((f % 1) + 1) % 1 * per;
+            var sg = segs[0];
+            for (var k = 0; k < segs.length; k++) if (dist >= segs[k].s) sg = segs[k];
+            var u = sg.L ? (dist - sg.s) / sg.L : 0;
+            var x = sg.a[0] + (sg.b[0] - sg.a[0]) * u, y = sg.a[1] + (sg.b[1] - sg.a[1]) * u;
+
+            var near = false;
+            for (var q = 0; q < avoid.length && !near; q++) {
+                var ddx = avoid[q][0] - x, ddy = avoid[q][1] - y;
+                if (Math.sqrt(ddx * ddx + ddy * ddy) < avoidR) near = true;
+            }
+            if (near) continue;
+
+            var ang = Math.atan2(sg.b[1] - sg.a[1], sg.b[0] - sg.a[0]) * 180 / Math.PI;
+            var big = 0.8 + jitter(i * 5 + 3) * 0.5;
+            var g1 = addGlint(parent, x, y, len * big, thin, G.glint, 100, "Відблиск");
+            var g2 = addGlint(parent, x, y, len * 0.35, thin * 0.45, G.glint, 100, "Ядро");
+            if (Math.abs(ang % 180) > 0.5) { g1.rotate(ang); g2.rotate(ang); }
         }
     }
 
@@ -830,29 +968,89 @@
         return g;
     }
 
-    var CORNERS = ["Прямі", "Заокруглені", "Ромби", "Розетки", "Квадрати"];
-    var CORNER_KIND = [null, null, "diamond", "rosette", "square"];
+    // Індекси збережені в налаштуваннях — нові стилі лише додаємо в кінець.
+    var CORNERS = ["Прямі", "Заокруглені", "Ромби", "Розетки", "Квадрати", "Скошені"];
+    var CORNER_KIND = [null, null, "diamond", "rosette", "square", null];
+    var CORNER_ROUND = 1, CORNER_CHAMFER = 5;
+    var SHAPES = ["Прямокутник", "Ромб", "Коло / овал", "Багатокутник"];
+    var FORMATS = [
+        ["— швидкий вибір формату —"],
+        ["A3 — 297 × 420 мм", 297, 420], ["A4 — 210 × 297 мм", 210, 297],
+        ["A5 — 148 × 210 мм", 148, 210], ["A6 — 105 × 148 мм", 105, 148],
+        ["DL — 99 × 210 мм", 99, 210], ["Квадрат 200 × 200 мм", 200, 200],
+        ["Квадрат 150 × 150 мм", 150, 150], ["Коло 150 мм", 150, 150], ["Коло 100 мм", 100, 100]
+    ];
+
+    function isCustom(S) { return S.frameSize === "custom"; }
+
+    // Наскільки кутові елементи виступають за зовнішній край багета.
+    function ornamentOverhang(S) {
+        return CORNER_KIND[S.corners] ? Math.max(0, S.thickness * 1.45 - S.thickness / 2) + 3 : 0;
+    }
+
+    // Прямокутник зі скошеними (зрізаними під 45°) кутами — це восьмикутник.
+    function chamferPoints(cx, cy, w, h, c) {
+        var l = cx - w / 2, r = cx + w / 2, t = cy + h / 2, b = cy - h / 2;
+        return [[l + c, t], [r - c, t], [r, t - c], [r, b + c], [r - c, b], [l + c, b], [l, b + c], [l, t - c]];
+    }
+
+    // Прямокутник з урахуванням стилю кутів (звичайні / заокруглені / скошені).
+    function rectShape(S, cx, cy, w, h) {
+        var lim = Math.min(w, h) / 4;
+        if (S.corners === CORNER_CHAMFER) {
+            var c = Math.max(0.5, Math.min(S.radius, lim));
+            return { kind: "poly", cx: cx, cy: cy, w: w, h: h, radius: 0, pts: chamferPoints(cx, cy, w, h, c) };
+        }
+        return { kind: "rect", cx: cx, cy: cy, w: w, h: h,
+                 radius: S.corners === CORNER_ROUND ? Math.max(0, Math.min(S.radius, lim)) : 0 };
+    }
+
+    // Геометрія рамки з налаштувань.
+    function frameShape(S) {
+        var a = artboardInfo(), t = S.thickness;
+        if (!isCustom(S)) {
+            var margin = Math.max(S.margin, ornamentOverhang(S));
+            return rectShape(S, a.cx, a.cy, a.width - margin * 2, a.height - margin * 2);
+        }
+        var w = S.widthMM * MM, h = S.heightMM * MM;
+        var sh = { kind: "rect", cx: a.cx, cy: a.cy, w: w, h: h, radius: 0 };
+        if (S.shape === 0) sh = rectShape(S, a.cx, a.cy, w, h);
+        else if (S.shape === 1) {
+            // Ромб: вершини зверху, праворуч, знизу, ліворуч.
+            sh.kind = "poly";
+            sh.pts = [[a.cx, a.cy + h / 2], [a.cx + w / 2, a.cy], [a.cx, a.cy - h / 2], [a.cx - w / 2, a.cy]];
+        }
+        else if (S.shape === 2) sh.kind = "ellipse";
+        else { sh.kind = "poly"; sh.pts = polygonPoints(a.cx, a.cy, w, h, S.sides); }
+        return sh;
+    }
+
+    // Власний розмір: монтажна область під рамку (центр не зміщується).
+    function fitArtboardToFrame(S) {
+        var idx = doc.artboards.getActiveArtboardIndex();
+        var a = artboardInfo();
+        var pad = Math.max(S.margin, ornamentOverhang(S));
+        var hw = S.widthMM * MM / 2 + pad, hh = S.heightMM * MM / 2 + pad;
+        doc.artboards[idx].artboardRect = [a.cx - hw, a.cy + hh, a.cx + hw, a.cy - hh];
+    }
 
     function makeFrame(S, P, G, opt) {
-        var a = artboardInfo();
-        var margin = S.margin, t = S.thickness;
+        var t = S.thickness;
+        var sh = frameShape(S);
         var orn = CORNER_KIND[S.corners];
-        // Кутові елементи ширші за багет — відсуваємо рамку, щоб їх не обрізав край аркуша.
-        if (orn) margin = Math.max(margin, t * 1.45 - t / 2 + 3);
-        var x = a.left + margin, y = a.top - margin;
-        var w = a.width - margin * 2, h = a.height - margin * 2;
+        var gapK = Math.max(1.5, t * 0.22), kt = Math.max(1.6, t * 0.22);
 
-        if (margin < 0 || w <= t * 4 || h <= t * 4) throw new Error("Недопустимі параметри рамки. Зменште відступ або товщину.");
-        if (t < 3 || t > Math.min(w, h) / 6) throw new Error("Товщина рамки має бути від 3 pt і не більше 1/6 коротшої сторони.");
-
-        var radius = S.corners === 1 ? Math.max(0, Math.min(S.radius, Math.min(w, h) / 4)) : 0;
+        if (sh.w <= t * 4 || sh.h <= t * 4) throw new Error("Рамка замала для такої товщини. Зменште відступ або товщину, або збільште розмір.");
+        if (t < 3 || t > Math.min(sh.w, sh.h) / 6) throw new Error("Товщина рамки має бути від 3 pt і не більше 1/6 коротшої сторони.");
+        var deepest = t + (S.keyline ? gapK + kt : 0);
+        if (!shapeValidAt(sh, deepest * 1.05)) throw new Error("Рамка надто товста для такої форми. Зменште товщину або збільште розмір.");
 
         var group = tag(doc.activeLayer.groupItems.add(), "frame");
-        group.name = "METAL FRAME — " + P.name;
+        group.name = "METAL FRAME — " + P.name + (isCustom(S) ? " — " + SHAPES[S.shape] + " " + S.widthMM + "×" + S.heightMM + " мм" : "");
         try {
             var metal = group.groupItems.add();
             metal.name = "Багет — профіль";
-            buildMolding(metal, x, y, w, h, t, radius, frameProfile(P), Math.round(t / 0.45), "Багет");
+            buildMolding(metal, sh, 0, t, frameProfile(P), Math.round(t / 0.45), "Багет");
 
             // Нерівномірні мазки металу (Multiply; біле = без змін)
             var streakStops = [];
@@ -861,11 +1059,11 @@
                     jitter(s * 3.1 + 1) > 0.55 ? mix(P.mid, [255, 255, 255], 0.35) : [255, 255, 255]]);
             }
             var gStreak = makeGradient(PREFIX + P.name + " - Streaks", GradientType.LINEAR, streakStops);
-            var stH = ringPath(group, x, y, w, h, 0, t, radius, "Мазки по горизонталі");
+            var stH = ringPath(group, sh, 0, t, "Мазки по горизонталі");
             ringGradient(stH, gStreak, 0);
             try { stH.blendingMode = BlendModes.MULTIPLY; } catch (e1) {}
             stH.opacity = 55;
-            var stV = ringPath(group, x, y, w, h, 0, t, radius, "Мазки по вертикалі");
+            var stV = ringPath(group, sh, 0, t, "Мазки по вертикалі");
             ringGradient(stV, gStreak, 90);
             try { stV.blendingMode = BlendModes.MULTIPLY; } catch (e2) {}
             stV.opacity = 45;
@@ -874,73 +1072,121 @@
             var gLight = makeGradient(PREFIX + "Frame light", GradientType.LINEAR, [
                 [0, [255, 255, 255]], [50, [128, 128, 128]], [100, [70, 70, 70]]
             ]);
-            var lt = ringPath(group, x, y, w, h, 0, t, radius, "Спрямоване світло");
+            var lt = ringPath(group, sh, 0, t, "Спрямоване світло");
             ringGradient(lt, gLight, -35);
             try { lt.blendingMode = BlendModes.OVERLAY; } catch (e3) {}
             lt.opacity = 40;
 
-            var gapK = Math.max(1.5, t * 0.22), kt = Math.max(1.6, t * 0.22);
-            var kRadius = Math.max(0, radius - t - gapK);
             if (S.keyline) {
                 var inner = group.groupItems.add();
                 inner.name = "Внутрішній контур";
-                buildMolding(inner, x + t + gapK, y - t - gapK, w - 2 * (t + gapK), h - 2 * (t + gapK), kt, kRadius,
+                buildMolding(inner, sh, t + gapK, kt,
                     [[0, P.deep], [0.3, P.light], [0.5, P.spec], [0.75, P.mid], [1, P.deep]],
                     Math.round(kt / 0.3), "Внутрішній контур");
             }
 
-            // Відблиски вздовж планок
             var R = t * 1.45;
+            var corners = shapeCorners(sh, t);
+
+            // Відблиски вздовж контуру (оминаючи кути й декоративні елементи)
             if (S.frameGlints) {
                 var gg = group.groupItems.add();
                 gg.name = "Відблиски рамки";
-                var crest = t * 0.6, len = t * 4.2, thin = t * 1.05;
-                var inset = Math.max(t * 2, radius, orn ? R + t * 1.5 : 0);
-                var railGlints = function (horizontal, fixed, from, to, seed) {
-                    var Ln = to - from;
-                    if (Ln <= 0) return;
-                    var count = Math.max(2, Math.round(Ln / (t * 15)));
-                    for (var i = 0; i < count; i++) {
-                        var f = (i + 0.5) / count + (jitter(seed + i) - 0.5) * (0.5 / count);
-                        var p = from + Ln * f, big = 0.8 + jitter(seed * 2 + i) * 0.5;
-                        if (horizontal) {
-                            addGlint(gg, p, fixed, len * big, thin, G.glint, 100, "Відблиск");
-                            addGlint(gg, p, fixed, len * 0.35, thin * 0.45, G.glint, 100, "Ядро");
-                        } else {
-                            addGlint(gg, fixed, p, thin, len * big, G.glint, 100, "Відблиск");
-                            addGlint(gg, fixed, p, thin * 0.45, len * 0.35, G.glint, 100, "Ядро");
-                        }
-                    }
-                };
-                railGlints(true, y - crest, x + inset, x + w - inset, 11);
-                railGlints(true, y - h + crest, x + inset, x + w - inset, 23);
-                railGlints(false, x + crest, y - h + inset, y - inset, 37);
-                railGlints(false, x + w - crest, y - h + inset, y - inset, 51);
-                ringFill(ringPath(gg, x, y, w, h, 0, t, radius, "Маска відблисків"), col([0, 0, 0]));
-                makeClip(gg);
+                var avoidPts = (sh.kind === "ellipse" && !orn) ? [] : corners;
+                var avoidR = orn ? R + t * 1.5 : Math.max(t * 2, sh.radius || 0);
+                shapeGlints(gg, sh, t, G, avoidPts, avoidR);
+                if (gg.pageItems.length) {
+                    ringFill(ringPath(gg, sh, 0, t, "Маска відблисків"), col([0, 0, 0]));
+                    makeClip(gg);
+                } else {
+                    gg.remove();
+                }
             }
 
             // Фольга: силует рамки
             if (opt.foil) {
-                var fr = ringPath(opt.foil.group, x, y, w, h, 0, t, radius, "Рамка — фольга");
-                ringFill(fr, opt.foil.color, true);
+                ringFill(ringPath(opt.foil.group, sh, 0, t, "Рамка — фольга"), opt.foil.color, true);
                 if (S.keyline) {
-                    var fk = ringPath(opt.foil.group, x + t + gapK, y - t - gapK, w - 2 * (t + gapK), h - 2 * (t + gapK),
-                                      0, kt, kRadius, "Внутрішній контур — фольга");
-                    ringFill(fk, opt.foil.color, true);
+                    ringFill(ringPath(opt.foil.group, sh, t + gapK, t + gapK + kt, "Внутрішній контур — фольга"),
+                             opt.foil.color, true);
                 }
             }
 
-            // Декоративні кути
+            // Декоративні елементи на кутах / вершинах
             if (orn) {
                 var og = group.groupItems.add();
                 og.name = "Декоративні кути";
-                var c = t / 2;
-                ornament(og, orn, x + c, y - c, R, P, G, opt.foil);
-                ornament(og, orn, x + w - c, y - c, R, P, G, opt.foil);
-                ornament(og, orn, x + c, y - h + c, R, P, G, opt.foil);
-                ornament(og, orn, x + w - c, y - h + c, R, P, G, opt.foil);
+                for (var c = 0; c < corners.length; c++) {
+                    ornament(og, orn, corners[c][0], corners[c][1], R, P, G, opt.foil);
+                }
             }
+            return group;
+        } catch (err) {
+            try { group.remove(); } catch (e) {}
+            throw err;
+        }
+    }
+
+    // ==================================================================
+    // ФОН
+    // ==================================================================
+
+    var BG_MODES = ["Без фону", "Колір", "Градієнт"];
+    var BG_AREAS = ["Всередині рамки", "Вся монтажна область"];
+    var BG_DIRS = ["Згори вниз", "Зліва направо", "По діагоналі", "Радіальний (від центру)"];
+    var BG_DIR_ANGLE = [-90, 0, -45, null];
+    var BG_PRESETS = [
+        ["— готові кольори —"],
+        ["Королівський пурпур", "#6A2C91", "#2A0F45"],
+        ["Темно-синій", "#24457A", "#0B1730"],
+        ["Бордо", "#8A2232", "#3A0A12"],
+        ["Смарагд", "#1F7457", "#0A2E22"],
+        ["Графіт", "#4A4A4E", "#141416"],
+        ["Слонова кістка", "#FFF9EA", "#EAD7AE"]
+    ];
+
+    function hexToRgb(hex) {
+        var m = /^#?([0-9a-f]{6})$/i.exec(String(hex).replace(/\s/g, ""));
+        if (!m) return null;
+        var v = parseInt(m[1], 16);
+        return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+    }
+
+    function rgbToHex(c) {
+        var h = ((1 << 24) + (Math.round(c[0]) << 16) + (Math.round(c[1]) << 8) + Math.round(c[2])).toString(16);
+        return "#" + h.substr(1).toUpperCase();
+    }
+
+    function makeBackground(S) {
+        var c1 = hexToRgb(S.bgColor1), c2 = hexToRgb(S.bgColor2);
+        if (!c1) throw new Error("Невірний колір фону: " + S.bgColor1 + " (потрібно, напр., #6A2C91).");
+        if (S.bgMode === 2 && !c2) throw new Error("Невірний другий колір фону: " + S.bgColor2 + ".");
+
+        var group = tag(doc.activeLayer.groupItems.add(), "background");
+        group.name = "ФОН — " + BG_MODES[S.bgMode] + " " + S.bgColor1 + (S.bgMode === 2 ? " → " + S.bgColor2 : "");
+        try {
+            var p;
+            if (S.bgArea === 0) {
+                // Під внутрішню половину багета — щоб між фоном і рамкою не було щілини.
+                p = shapePath(doc, frameShape(S), S.mode !== 0 ? S.thickness * 0.5 : 0);
+            } else {
+                var a = artboardInfo();
+                p = doc.pathItems.rectangle(a.top, a.left, a.width, a.height);
+            }
+            p.stroked = false;
+            p.name = "Фон";
+            toGroup(p, group);
+            if (S.bgMode === 1) {
+                p.filled = true;
+                p.fillColor = col(c1);
+            } else {
+                var radial = BG_DIR_ANGLE[S.bgDir] === null;
+                var g = makeGradient(PREFIX + "Фон " + S.bgColor1 + " - " + S.bgColor2 + (radial ? " R" : ""),
+                    radial ? GradientType.RADIAL : GradientType.LINEAR, [[0, c1], [100, c2]]);
+                setGradientFill(p, g, radial ? undefined : BG_DIR_ANGLE[S.bgDir]);
+            }
+            // Фон — у самий низ шару, під усе інше.
+            group.move(doc.activeLayer, ElementPlacement.PLACEATEND);
             return group;
         } catch (err) {
             try { group.remove(); } catch (e) {}
@@ -1027,6 +1273,7 @@
         app.coordinateSystem = CoordinateSystem.DOCUMENTCOORDINATESYSTEM;
         try {
             var P = METALS[S.metal] || METALS[0];
+            if (S.mode !== 0 && isCustom(S) && S.fitArtboard) fitArtboardToFrame(S);
             prof("start");
             var G = metalGradients(P);
             prof("gradients");
@@ -1043,6 +1290,7 @@
                 opt.foil = { color: foilColor(), group: fg };
                 created.push(fg);
             }
+            if (S.bgMode > 0) created.push(makeBackground(S));
             if (S.mode !== 1) {
                 created.push(S.source === "selection"
                     ? makeTextFromSelection(selFrames || [], P, G, opt)
@@ -1076,18 +1324,22 @@
         font: "TimesNewRomanPS-BoldMT", tracking: 40, gap: 28,
         depth: 4, bevel: true, glints: true, glow: false, autoKern: true, keepEditable: true,
         thickness: 16, margin: 12, corners: 0, radius: 24, keyline: false, frameGlints: true,
+        frameSize: "artboard", shape: 0, widthMM: 210, heightMM: 297, sides: 6, fitArtboard: true,
+        bgMode: 0, bgArea: 0, bgColor1: "#6A2C91", bgColor2: "#2A0F45", bgDir: 0,
         foil: false, png: false, replace: true
     };
 
     var BUILTIN_PRESETS = [
         { name: "Диплом A4", s: { metal: 0, lines: [{ text: "ДИПЛОМ", size: 110 }, { text: "DIPLOM", size: 110 }, { text: "", size: 60 }, { text: "", size: 40 }],
-                                  corners: 0, keyline: false, thickness: 16 } },
+                                  corners: 0, keyline: false, thickness: 16, frameSize: "artboard" } },
         { name: "Грамота", s: { metal: 0, lines: [{ text: "ГРАМОТА", size: 100 }, { text: "", size: 60 }, { text: "", size: 60 }, { text: "", size: 40 }],
-                                corners: 3, keyline: true, thickness: 14 } },
+                                corners: 3, keyline: true, thickness: 14, frameSize: "artboard" } },
         { name: "Подяка", s: { metal: 4, lines: [{ text: "ПОДЯКА", size: 100 }, { text: "", size: 60 }, { text: "", size: 60 }, { text: "", size: 40 }],
-                               corners: 1, radius: 28, keyline: true, thickness: 12 } },
+                               corners: 1, radius: 28, keyline: true, thickness: 12, frameSize: "artboard" } },
         { name: "Сертифікат", s: { metal: 6, lines: [{ text: "СЕРТИФІКАТ", size: 72 }, { text: "CERTIFICATE", size: 54 }, { text: "", size: 60 }, { text: "", size: 40 }],
-                                   corners: 2, keyline: true, thickness: 14 } }
+                                   corners: 2, keyline: true, thickness: 14, frameSize: "artboard" } },
+        // "Власний" — лише вмикає власну форму й розмір рамки, решту не чіпає.
+        { name: "Власний (форма й розмір рамки)", s: { frameSize: "custom" }, custom: true }
     ];
 
     function clone(o) { return eval(o.toSource()); }
@@ -1270,18 +1522,125 @@
     tFrame.orientation = "column";
     tFrame.alignChildren = "fill";
     tFrame.margins = 10;
+    var fq0 = row(tFrame);
+    fq0.add("statictext", undefined, "Розмір рамки:");
+    var sizeModeList = fq0.add("dropdownlist", undefined, ["За монтажною областю", "Власний"]);
+    sizeModeList.preferredSize.width = 200;
+
+    // Власна форма й розмір
+    var customPanel = tFrame.add("panel", undefined, "Власна форма і розмір");
+    customPanel.orientation = "column";
+    customPanel.alignChildren = "fill";
+    customPanel.margins = 8;
+    var cp1 = row(customPanel);
+    cp1.add("statictext", undefined, "Форма:");
+    var shapeList = cp1.add("dropdownlist", undefined, SHAPES);
+    shapeList.preferredSize.width = 160;
+    var sidesLabel = cp1.add("statictext", undefined, "Сторін:");
+    var sidesInput = cp1.add("edittext", undefined, "");
+    sidesInput.characters = 3;
+    var cp2 = row(customPanel);
+    var widthInput = num(cp2, "Ширина, мм:");
+    var heightInput = num(cp2, "Висота, мм:");
+    var swapBtn = cp2.add("button", undefined, "⇄");
+    swapBtn.preferredSize.width = 34;
+    swapBtn.helpTip = "Поміняти ширину й висоту (книжкова / альбомна)";
+    var cp3 = row(customPanel);
+    var formatList = cp3.add("dropdownlist", undefined, []);
+    for (var fi = 0; fi < FORMATS.length; fi++) formatList.add("item", FORMATS[fi][0]);
+    formatList.selection = 0;
+    formatList.preferredSize.width = 230;
+    var fitCheck = customPanel.add("checkbox", undefined, "Підігнати монтажну область під рамку (+ відступ)");
+
     var fq1 = row(tFrame);
     var thicknessInput = num(fq1, "Товщина, pt:");
     var marginInput = num(fq1, "Відступ від краю, pt:");
     var fq2 = row(tFrame);
-    fq2.add("statictext", undefined, "Кути:");
+    var cornersLabel = fq2.add("statictext", undefined, "Кути:");
     var cornerList = fq2.add("dropdownlist", undefined, CORNERS);
     cornerList.preferredSize.width = 140;
-    var radiusInput = num(fq2, "Радіус, pt:");
+    var radiusLabel = fq2.add("statictext", undefined, "Радіус, pt:");
+    radiusLabel.characters = 9;
+    var radiusInput = num(fq2, "");
     var fq3 = row(tFrame);
     var keylineCheck = fq3.add("checkbox", undefined, "Подвійний контур");
     var fGlintCheck = fq3.add("checkbox", undefined, "Відблиски");
-    tFrame.add("statictext", undefined, "Рамка будується за розміром активної монтажної області.");
+    var frameHint = tFrame.add("statictext", undefined, "");
+    frameHint.characters = 60;
+
+    // ---- Вкладка: Фон ----
+    var tBg = tabs.add("tab", undefined, "Фон");
+    tBg.orientation = "column";
+    tBg.alignChildren = "fill";
+    tBg.margins = 10;
+    var bg1 = row(tBg);
+    bg1.add("statictext", undefined, "Фон:");
+    var bgModeList = bg1.add("dropdownlist", undefined, BG_MODES);
+    bgModeList.preferredSize.width = 130;
+    bg1.add("statictext", undefined, "Область:");
+    var bgAreaList = bg1.add("dropdownlist", undefined, BG_AREAS);
+    bgAreaList.preferredSize.width = 190;
+
+    var bgColors = tBg.add("panel", undefined, "Кольори");
+    bgColors.orientation = "column";
+    bgColors.alignChildren = "fill";
+    bgColors.margins = 8;
+
+    // Рядок кольору: зразок + HEX + кнопка системної палітри.
+    function colorRow(parent, label) {
+        var r = row(parent);
+        var lb = r.add("statictext", undefined, label);
+        lb.characters = 9;
+        var sw = r.add("panel");
+        sw.preferredSize = [34, 20];
+        var hex = r.add("edittext", undefined, "");
+        hex.characters = 8;
+        var btn = r.add("button", undefined, "Обрати…");
+        sw.rgb = [0, 0, 0];
+        sw.onDraw = function () {
+            try {
+                var g = this.graphics, c = this.rgb;
+                g.rectPath(0, 0, this.size[0], this.size[1]);
+                g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, [c[0] / 255, c[1] / 255, c[2] / 255, 1]));
+            } catch (e) {}
+        };
+        var api = {
+            row: r, label: lb, hex: hex,
+            set: function (h) {
+                var c = hexToRgb(h);
+                if (!c) return;
+                hex.text = rgbToHex(c);
+                sw.rgb = c;
+                try { sw.hide(); sw.show(); } catch (e) {}   // перемалювати зразок
+            }
+        };
+        hex.onChange = function () {
+            var c = hexToRgb(hex.text);
+            if (c) api.set(hex.text);
+            else alert("Введіть колір у форматі #RRGGBB, напр. #6A2C91.");
+        };
+        btn.onClick = function () {
+            var cur = hexToRgb(hex.text) || [0, 0, 0];
+            var picked = -1;
+            try { picked = $.colorPicker((cur[0] << 16) + (cur[1] << 8) + cur[2]); } catch (e) {}
+            if (picked >= 0) api.set(rgbToHex([(picked >> 16) & 255, (picked >> 8) & 255, picked & 255]));
+        };
+        return api;
+    }
+
+    var bgC1 = colorRow(bgColors, "Колір 1:");
+    var bgC2 = colorRow(bgColors, "Колір 2:");
+    var bg3 = row(bgColors);
+    var bgDirLabel = bg3.add("statictext", undefined, "Напрямок:");
+    var bgDirList = bg3.add("dropdownlist", undefined, BG_DIRS);
+    bgDirList.preferredSize.width = 200;
+    var bg4 = row(bgColors);
+    var bgPresetList = bg4.add("dropdownlist", undefined, []);
+    for (var bpi = 0; bpi < BG_PRESETS.length; bpi++) bgPresetList.add("item", BG_PRESETS[bpi][0]);
+    bgPresetList.selection = 0;
+    bgPresetList.preferredSize.width = 230;
+    var bgHint = tBg.add("statictext", undefined, "", { multiline: true });
+    bgHint.preferredSize = [460, 34];
 
     // ---- Вкладка: Друк і вивід ----
     var tOut = tabs.add("tab", undefined, "Друк і вивід");
@@ -1409,6 +1768,15 @@
         kernCheck.value = S.autoKern; editCheck.value = S.keepEditable;
         thicknessInput.text = String(S.thickness); marginInput.text = String(S.margin);
         cornerList.selection = S.corners; radiusInput.text = String(S.radius);
+        sizeModeList.selection = isCustom(S) ? 1 : 0;
+        shapeList.selection = Math.min(Math.max(0, S.shape), SHAPES.length - 1);
+        sidesInput.text = String(S.sides);
+        widthInput.text = String(S.widthMM); heightInput.text = String(S.heightMM);
+        fitCheck.value = S.fitArtboard;
+        bgModeList.selection = Math.min(Math.max(0, S.bgMode), BG_MODES.length - 1);
+        bgAreaList.selection = Math.min(Math.max(0, S.bgArea), BG_AREAS.length - 1);
+        bgDirList.selection = Math.min(Math.max(0, S.bgDir), BG_DIRS.length - 1);
+        bgC1.set(S.bgColor1); bgC2.set(S.bgColor2);
         keylineCheck.value = S.keyline; fGlintCheck.value = S.frameGlints;
         foilCheck.value = S.foil; replaceCheck.value = S.replace; pngCheck.value = S.png;
         syncUI();
@@ -1437,6 +1805,18 @@
         S.corners = cornerList.selection.index;
         S.radius = parseFloat(radiusInput.text);
         S.keyline = keylineCheck.value; S.frameGlints = fGlintCheck.value;
+        S.frameSize = sizeModeList.selection.index === 1 ? "custom" : "artboard";
+        S.shape = shapeList.selection.index;
+        S.sides = parseInt(sidesInput.text, 10);
+        S.widthMM = parseFloat(String(widthInput.text).replace(",", "."));
+        S.heightMM = parseFloat(String(heightInput.text).replace(",", "."));
+        S.fitArtboard = fitCheck.value;
+        S.bgMode = bgModeList.selection.index;
+        S.bgArea = bgAreaList.selection.index;
+        S.bgDir = bgDirList.selection.index;
+        S.bgColor1 = bgC1.hex.text; S.bgColor2 = bgC2.hex.text;
+        if (S.bgMode > 0 && !hexToRgb(S.bgColor1)) err.push("Колір 1 фону має бути у форматі #RRGGBB.");
+        if (S.bgMode === 2 && !hexToRgb(S.bgColor2)) err.push("Колір 2 фону має бути у форматі #RRGGBB.");
         S.foil = foilCheck.value; S.replace = replaceCheck.value; S.png = pngCheck.value;
 
         if (S.mode !== 1) {
@@ -1447,7 +1827,14 @@
         if (S.mode !== 0) {
             if (isNaN(S.thickness) || S.thickness < 3) err.push("Товщина рамки ≥ 3 pt.");
             if (isNaN(S.margin) || S.margin < 0) err.push("Відступ ≥ 0.");
-            if (S.corners === 1 && (isNaN(S.radius) || S.radius < 0)) err.push("Радіус ≥ 0.");
+            if ((S.corners === CORNER_ROUND || S.corners === CORNER_CHAMFER) && (isNaN(S.radius) || S.radius < 0)) {
+                err.push(S.corners === CORNER_CHAMFER ? "Скіс ≥ 0." : "Радіус ≥ 0.");
+            }
+            if (isCustom(S)) {
+                if (isNaN(S.widthMM) || S.widthMM < 20 || S.widthMM > 5000) err.push("Ширина рамки: 20–5000 мм.");
+                if (isNaN(S.heightMM) || S.heightMM < 20 || S.heightMM > 5000) err.push("Висота рамки: 20–5000 мм.");
+                if (S.shape === 3 && (isNaN(S.sides) || S.sides < 3 || S.sides > 24)) err.push("Кількість сторін: 3–24.");
+            }
         }
         return { S: S, errors: err };
     }
@@ -1460,12 +1847,76 @@
         linesPanel.enabled = !bySel;
         fontPanel.enabled = !bySel;
         gapInput.enabled = !bySel;
-        radiusInput.enabled = cornerList.selection && cornerList.selection.index === 1;
+        var bm = bgModeList.selection ? bgModeList.selection.index : 0;
+        bgAreaList.enabled = bgColors.enabled = bm > 0;
+        bgC2.row.enabled = bm === 2;
+        bgDirLabel.enabled = bgDirList.enabled = bm === 2;
+        bgHint.text = bm === 0 ? "Фон не створюється (прозорий)."
+            : "Фон кладеться в самий низ шару, під текст і рамку. «Всередині рамки» — за формою рамки (прямокутник, скошені кути, ромб, коло…).";
+        var custom = sizeModeList.selection && sizeModeList.selection.index === 1;
+        var shp = shapeList.selection ? shapeList.selection.index : 0;
+        customPanel.enabled = custom;
+        sidesLabel.enabled = sidesInput.enabled = custom && shp === 3;
+        var isRect = !custom || shp === 0;
+        // Заокруглені та скошені кути — лише для прямокутника.
+        var ci = cornerList.selection ? cornerList.selection.index : 0;
+        if (!isRect && (ci === CORNER_ROUND || ci === CORNER_CHAMFER)) { cornerList.selection = 0; ci = 0; }
+        radiusInput.enabled = isRect && (ci === CORNER_ROUND || ci === CORNER_CHAMFER);
+        radiusLabel.text = ci === CORNER_CHAMFER ? "Скіс, pt:" : "Радіус, pt:";
+        cornersLabel.text = isRect ? "Кути:" : (shp === 2 ? "Елементи:" : "Вершини:");
+        frameHint.text = !custom ? "Рамка будується за розміром активної монтажної області."
+            : (shp === 2 ? "Декоративні елементи стануть зверху, знизу, ліворуч і праворуч."
+            : (shp === 0 ? "Рамка заданого розміру по центру монтажної області."
+            : "Декоративні елементи стануть на вершини; «Заокруглені» і «Скошені» — лише для прямокутника."));
     }
     modeList.onChange = syncUI;
+    sizeModeList.onChange = syncUI;
+    bgModeList.onChange = syncUI;
+    bgPresetList.onChange = function () {
+        if (!bgPresetList.selection || bgPresetList.selection.index === 0) return;
+        var B = BG_PRESETS[bgPresetList.selection.index];
+        bgC1.set(B[1]); bgC2.set(B[2]);
+        if (bgModeList.selection.index === 0) bgModeList.selection = 2;
+        bgPresetList.selection = 0;
+        syncUI();
+    };
+    shapeList.onChange = function () {
+        // Коло за замовчуванням — однакові ширина й висота.
+        if (shapeList.selection && shapeList.selection.index === 2) {
+            var w = parseFloat(widthInput.text);
+            if (!isNaN(w)) heightInput.text = String(w);
+        }
+        syncUI();
+    };
+    cornerList.onChange = function () {
+        var custom = sizeModeList.selection && sizeModeList.selection.index === 1;
+        var shp = shapeList.selection ? shapeList.selection.index : 0;
+        var ci = cornerList.selection ? cornerList.selection.index : 0;
+        if (custom && shp !== 0 && (ci === CORNER_ROUND || ci === CORNER_CHAMFER)) {
+            alert((ci === CORNER_ROUND ? "Заокруглені" : "Скошені") + " кути доступні лише для прямокутника.");
+            cornerList.selection = 0;
+        }
+        syncUI();
+    };
+    swapBtn.onClick = function () {
+        var w = widthInput.text;
+        widthInput.text = heightInput.text;
+        heightInput.text = w;
+    };
+    formatList.onChange = function () {
+        if (!formatList.selection || formatList.selection.index === 0) return;
+        var F = FORMATS[formatList.selection.index];
+        var landscape = parseFloat(widthInput.text) > parseFloat(heightInput.text);
+        var w = F[1], h = F[2];
+        if (landscape && w < h) { var tmp = w; w = h; h = tmp; }
+        widthInput.text = String(w);
+        heightInput.text = String(h);
+        if (/^Коло/.test(F[0])) shapeList.selection = 2;
+        formatList.selection = 0;
+        syncUI();
+    };
     srcLines.onClick = syncUI;
     srcSel.onClick = syncUI;
-    cornerList.onChange = syncUI;
 
     // ---- Пресети ----
     var presetEntries = [];
@@ -1477,7 +1928,8 @@
         var i, pick = 0;
         for (i = 0; i < BUILTIN_PRESETS.length; i++) {
             presetList.add("item", BUILTIN_PRESETS[i].name);
-            presetEntries.push({ name: BUILTIN_PRESETS[i].name, s: BUILTIN_PRESETS[i].s, builtin: true });
+            presetEntries.push({ name: BUILTIN_PRESETS[i].name, s: BUILTIN_PRESETS[i].s, builtin: true,
+                                 custom: !!BUILTIN_PRESETS[i].custom });
             if (BUILTIN_PRESETS[i].name === selectName) pick = presetEntries.length - 1;
         }
         var userNames = [];
@@ -1511,7 +1963,9 @@
         var S = merge(cur, e.s);
         S.source = cur.source; S.png = cur.png; S.replace = cur.replace;
         if (e.builtin && !e.s.font) S.font = cur.font;
+        if (e.custom && S.mode === 0) S.mode = 2;   // рамка має бути увімкнена
         setUI(S);
+        if (e.custom) tabs.selection = tFrame;
     };
 
     savePresetBtn.onClick = function () {
@@ -1611,6 +2065,33 @@
             log.push(presetList.items[pt].text + ": metal=" + METALS[rr.S.metal].name + " corners=" + CORNERS[rr.S.corners] +
                      " line1=" + rr.S.lines[0].text + " err=" + rr.errors.length);
         }
+        // Пресет "Власний" + форма/формат
+        for (var pc = 0; pc < presetList.items.length; pc++) {
+            if (/^Власний/.test(presetList.items[pc].text)) { presetList.selection = pc; break; }
+        }
+        var rc = readUI().S;
+        log.push("Власний: frameSize=" + rc.frameSize + " tab=" + tabs.selection.text + " customPanel=" + customPanel.enabled);
+        shapeList.selection = 2; shapeList.onChange();
+        log.push("коло: " + widthInput.text + "x" + heightInput.text + " sidesEnabled=" + sidesInput.enabled + " label=" + cornersLabel.text);
+        shapeList.selection = 3; shapeList.onChange();
+        log.push("полігон: sidesEnabled=" + sidesInput.enabled);
+        widthInput.text = "300"; heightInput.text = "200";
+        formatList.selection = 3; formatList.onChange();
+        log.push("A5 (альбомна): " + widthInput.text + "x" + heightInput.text);
+        swapBtn.onClick();
+        log.push("⇄: " + widthInput.text + "x" + heightInput.text + " err=" + readUI().errors.length);
+        // Фон і скошені кути
+        bgModeList.selection = 0; syncUI();
+        log.push("фон вимк.: colorsEnabled=" + bgColors.enabled);
+        bgPresetList.selection = 2; bgPresetList.onChange();
+        var rb = readUI().S;
+        log.push("пресет фону: mode=" + BG_MODES[rb.bgMode] + " " + rb.bgColor1 + "→" + rb.bgColor2 + " c2Enabled=" + bgC2.row.enabled);
+        bgC1.hex.text = "#abc"; log.push("невірний hex -> err=" + readUI().errors.length);
+        bgC1.set("#112233");
+        sizeModeList.selection = 0; cornerList.selection = 5; cornerList.onChange();
+        log.push("скошені: radiusEnabled=" + radiusInput.enabled + " label=" + radiusLabel.text);
+        sizeModeList.selection = 1; shapeList.selection = 2; shapeList.onChange(); cornerList.selection = 5; syncUI();
+        log.push("скошені на колі -> corners=" + CORNERS[cornerList.selection.index]);
         fontSearch.text = "georgia"; fontSearch.onChanging();
         log.push("search georgia -> " + fontCount.text + " / " + (selectedFont() ? selectedFont().name : "none"));
         $.global.MSG_RESULT = log.join(" | ");
