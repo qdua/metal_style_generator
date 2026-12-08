@@ -56,6 +56,61 @@
     ];
 
     var CORNER_ROUND = 1, CORNER_CHAMFER = 5;
+    var MIN_LINES = 1, MAX_LINES = 10, SHOWN_LINES = 2;
+
+    // ------------------------------------------------------------------
+    // Рядки тексту: за замовчуванням 2, кнопка «＋» додає до 10.
+    // ------------------------------------------------------------------
+    function lineCount() { return $("linesList").children.length; }
+
+    function addLineRow(text, size, focus) {
+        if (lineCount() >= MAX_LINES) return null;
+        var row = document.createElement("div");
+        row.className = "line";
+        row.innerHTML = '<input type="text" class="lt" spellcheck="false">' +
+                        '<input type="number" class="ls" min="6" max="1000">' +
+                        '<button class="del" title="">✕</button>';
+        var lt = row.querySelector(".lt"), ls = row.querySelector(".ls"), del = row.querySelector(".del");
+        lt.value = text || "";
+        ls.value = size || 40;
+        del.title = t("Видалити рядок");
+        [lt, ls].forEach(function (el) {
+            el.addEventListener("change", changed);
+            el.addEventListener("input", function () {
+                if ($("preview").checked) { clearTimeout(previewTimer); previewTimer = setTimeout(changed, 900); }
+            });
+        });
+        del.addEventListener("click", function () {
+            if (lineCount() <= MIN_LINES) { lt.value = ""; changed(); return; }
+            row.remove();
+            changed();
+        });
+        $("linesList").appendChild(row);
+        updateLineButtons();
+        if (focus) lt.focus();
+        return row;
+    }
+
+    function setLines(lines) {
+        $("linesList").innerHTML = "";
+        // Показати всі рядки до останнього непорожнього, але не менше двох.
+        var last = -1;
+        for (var i = 0; i < lines.length; i++) if (lines[i] && lines[i].text) last = i;
+        var n = Math.min(MAX_LINES, Math.max(SHOWN_LINES, last + 1));
+        for (var k = 0; k < n; k++) {
+            var L = lines[k] || { text: "", size: 40 };
+            addLineRow(L.text, L.size);
+        }
+    }
+
+    function updateLineButtons() {
+        var n = lineCount(), add = $("addLine");
+        add.textContent = "＋ " + t("Додати рядок") + " (" + n + "/" + MAX_LINES + ")";
+        if (!add.closest("#linesBox").dataset.off) add.disabled = n >= MAX_LINES;
+        Array.prototype.forEach.call($("linesList").querySelectorAll(".del"), function (b) {
+            b.style.visibility = n <= MIN_LINES ? "hidden" : "visible";
+        });
+    }
 
     // ------------------------------------------------------------------
     // Допоміжні
@@ -216,11 +271,7 @@
         setMetal(Math.min(S.metal, info.metals.length - 1));
         var bySel = S.source === "selection" && docState.selText > 0;
         $("srcSel").checked = bySel; $("srcLines").checked = !bySel;
-        var lt = document.querySelectorAll(".lt"), ls = document.querySelectorAll(".ls");
-        for (var i = 0; i < 4; i++) {
-            var L = S.lines[i] || { text: "", size: 60 };
-            lt[i].value = L.text; ls[i].value = L.size;
-        }
+        setLines(S.lines || []);
         if (fonts.length) selectFont(S.font);
         $("tracking").value = S.tracking; $("gap").value = S.gap;
         $("depth").value = String(S.depth);
@@ -249,7 +300,7 @@
         S.source = $("srcSel").checked ? "selection" : "lines";
         S.lines = [];
         var lt = document.querySelectorAll(".lt"), ls = document.querySelectorAll(".ls");
-        for (var i = 0; i < 4; i++) {
+        for (var i = 0; i < lt.length; i++) {
             var sz = parseFloat(ls[i].value);
             if (lt[i].value && (isNaN(sz) || sz < 6 || sz > 1000)) err.push(t("Розмір рядка ") + (i + 1) + ": 6–1000 pt.");
             S.lines.push({ text: lt[i].value, size: isNaN(sz) ? 60 : sz });
@@ -301,6 +352,8 @@
 
         var bySel = $("srcSel").checked;
         setDisabled($("linesBox"), bySel || !textOn);
+        if (bySel || !textOn) $("linesBox").dataset.off = "1"; else delete $("linesBox").dataset.off;
+        updateLineButtons();
         setDisabled($("fontBox"), bySel || !textOn);
         $("gap").disabled = bySel || !textOn;
         $("srcSelLabel").textContent = t("Виділений текст (") + docState.selText + ")";
@@ -398,9 +451,63 @@
         changed();
     }
 
+    // ------------------------------------------------------------------
+    // Власний діалог у стилі панелі (системні prompt/confirm у CEP показують
+    // шлях до файла й порожню іконку).
+    // ------------------------------------------------------------------
+    function modal(opts) {
+        return new Promise(function (resolve) {
+            var wrap = document.createElement("div");
+            wrap.className = "modal";
+            wrap.innerHTML =
+                '<div class="modal-card" role="dialog" aria-modal="true">' +
+                '<img class="modal-logo" src="icons/icon_dark@2x.png" alt="">' +
+                '<div class="modal-title"></div>' +
+                '<div class="modal-text"></div>' +
+                (opts.input !== undefined ? '<input type="text" spellcheck="false">' : '') +
+                '<div class="modal-buttons"><button class="cancel"></button><button class="primary ok"></button></div>' +
+                '</div>';
+            wrap.querySelector(".modal-title").textContent = opts.title || "Metal Style Generator";
+            var txt = wrap.querySelector(".modal-text");
+            if (opts.text) txt.textContent = opts.text; else txt.remove();
+            var inp = wrap.querySelector("input");
+            var ok = wrap.querySelector(".ok"), cancel = wrap.querySelector(".cancel");
+            ok.textContent = opts.okText || "OK";
+            cancel.textContent = t("Скасувати");
+            function done(v) {
+                document.removeEventListener("keydown", onKey, true);
+                wrap.remove();
+                resolve(v);
+            }
+            function onKey(e) {
+                if (e.key === "Escape") { e.preventDefault(); done(null); }
+                else if (e.key === "Enter") { e.preventDefault(); ok.click(); }
+            }
+            ok.addEventListener("click", function () {
+                if (inp) { var v = inp.value.trim(); if (!v) { inp.focus(); return; } done(v); }
+                else done(true);
+            });
+            cancel.addEventListener("click", function () { done(null); });
+            wrap.addEventListener("mousedown", function (e) { if (e.target === wrap) done(null); });
+            document.addEventListener("keydown", onKey, true);
+            document.body.appendChild(wrap);
+            if (inp) { inp.value = opts.input; inp.focus(); inp.select(); } else ok.focus();
+        });
+    }
+
     function savePreset() {
-        var name = (window.prompt(t("Назва пресету:"), t("Мій пресет")) || "").trim();
-        if (!name) return;
+        modal({ title: t("Зберегти пресет"), text: t("Назва пресету:"), input: t("Мій пресет"), okText: t("Зберегти") })
+            .then(function (name) {
+                if (!name) return;
+                var user = loadJSON(LS_PRESETS, {});
+                if (!user[name]) return name;
+                return modal({ title: t("Зберегти пресет"), text: t("Пресет «") + name + t("» уже існує. Замінити?"), okText: t("Замінити") })
+                    .then(function (yes) { return yes ? name : null; });
+            })
+            .then(function (name) { if (name) storePreset(name); });
+    }
+
+    function storePreset(name) {
         var S = readUI().S;
         delete S.source; delete S.png; delete S.replace;
         var user = loadJSON(LS_PRESETS, {});
@@ -413,11 +520,14 @@
     function deletePreset() {
         var e = presetEntries[Number($("preset").value)];
         if (!e || e.builtin) return;
-        if (!window.confirm(t("Видалити пресет «") + e.name + "»?")) return;
-        var user = loadJSON(LS_PRESETS, {});
-        delete user[e.name];
-        saveJSON(LS_PRESETS, user);
-        fillPresets();
+        modal({ title: t("Видалити пресет"), text: t("Видалити пресет «") + e.name + "»?", okText: t("Видалити") })
+            .then(function (yes) {
+                if (!yes) return;
+                var user = loadJSON(LS_PRESETS, {});
+                delete user[e.name];
+                saveJSON(LS_PRESETS, user);
+                fillPresets();
+            });
     }
 
     // ------------------------------------------------------------------
@@ -560,7 +670,7 @@
 
         // Решта полів — загальний обробник змін.
         Array.prototype.forEach.call(document.querySelectorAll("main input, main select"), function (el) {
-            if (el.dataset.bound) return;
+            if (el.dataset.bound || el.classList.contains("lt") || el.classList.contains("ls")) return;
             var special = ["metal", "preset", "fontSearch", "family", "style", "format", "shape",
                            "bgColor1Pick", "bgColor2Pick", "bgColor1Hex", "bgColor2Hex", "bgPreset"];
             if (special.indexOf(el.id) >= 0) return;
@@ -573,6 +683,13 @@
         });
 
         $("authorLink").addEventListener("click", function (e) { e.preventDefault(); CEP.openURL(this.href); });
+        $("addLine").addEventListener("click", function () {
+            var ls = document.querySelectorAll(".ls");
+            var prev = ls.length ? parseFloat(ls[ls.length - 1].value) : 40;
+            // Новий рядок — трохи дрібніший за попередній (підзаголовок).
+            var size = isNaN(prev) ? 40 : Math.max(18, Math.round(prev * 0.6));
+            addLineRow("", size, true);
+        });
         $("apply").addEventListener("click", apply);
         $("clear").addEventListener("click", clearResults);
         $("png").addEventListener("click", exportPng);

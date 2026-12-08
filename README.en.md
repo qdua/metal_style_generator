@@ -120,6 +120,7 @@ Restart Illustrator and open **Window → Extensions → Metal Style Generator**
 - **Preview** — rebuilds the result automatically after every change;
 - **Clear** removes the generated artwork and restores the original selected text;
 - **PNG** — exports the artboard at 300 dpi;
+- **text lines**: 2 to start with, **"＋ Add line"** adds up to 10, ✕ removes a line;
 - your own presets (＋ / − buttons);
 - a **Українська / English** language selector at the bottom of the panel;
 - the selected text is remembered: apply, change the metal and apply again without reselecting;

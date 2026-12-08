@@ -9,8 +9,13 @@
   --ctrl-hover: #474747;
   --border: #252525;
   --line: #2a2a2a;
-  --accent: #d8a520;
-  --accent-fg: #1d1606;
+  --accent: #ff5ca8;          /* фірмовий рожевий sparklingman */
+  --accent-hi: #ff7dba;
+  --accent-lo: #e23d8c;
+  --accent-edge: #b8286c;
+  --accent-fg: #ffffff;
+  --radius: 8px;
+  --radius-sm: 6px;
   --error: #ff7b6b;
   --ok: #9fd37f;
   --label-w: 80px;
@@ -87,7 +92,7 @@ input[type=text], input[type=number], input[type=search], select {
   background: var(--ctrl);
   color: var(--fg);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font: inherit;
   outline: none;
   -webkit-user-select: text;
@@ -102,7 +107,7 @@ input[type=color] {
   padding: 1px;
   background: var(--ctrl);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
@@ -112,19 +117,21 @@ button {
   background: var(--ctrl);
   color: var(--fg);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius);
   font: inherit;
   cursor: pointer;
+  transition: background .12s, border-color .12s;
 }
 button:hover:not(:disabled) { background: var(--ctrl-hover); }
 button.icon { width: 26px; padding: 0; font-size: 14px; }
 button.primary {
-  background: linear-gradient(#f0c64a, #c98f10);
+  background: linear-gradient(var(--accent-hi), var(--accent-lo));
   color: var(--accent-fg);
-  border-color: #8a6208;
+  border-color: var(--accent-edge);
+  text-shadow: 0 1px 0 rgba(0,0,0,.18);
   font-weight: 600;
 }
-button.primary:hover:not(:disabled) { background: linear-gradient(#f7d465, #d49a18); }
+button.primary:hover:not(:disabled) { background: linear-gradient(#ff92c6, #ec4c98); }
 
 /* Сегментований перемикач */
 .seg { display: flex; }
@@ -135,9 +142,14 @@ button.primary:hover:not(:disabled) { background: linear-gradient(#f7d465, #d49a
   margin-left: -1px;
   padding: 0 4px;
 }
-.seg button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
-.seg button:last-child { border-radius: 0 4px 4px 0; }
-.seg button.active { background: var(--accent); color: var(--accent-fg); border-color: #8a6208; }
+.seg button:first-child { border-radius: var(--radius) 0 0 var(--radius); margin-left: 0; }
+.seg button:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.seg button.active {
+  background: linear-gradient(var(--accent-hi), var(--accent-lo));
+  color: var(--accent-fg);
+  border-color: var(--accent-edge);
+  position: relative;
+}
 
 /* Чекбокси й радіо */
 .check { display: inline-flex; align-items: flex-start; gap: 5px; cursor: pointer; min-width: 0; line-height: 15px; }
@@ -157,12 +169,32 @@ button.primary:hover:not(:disabled) { background: linear-gradient(#f7d465, #d49a
 /* Рядки тексту */
 .lines-head, .line {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 58px;
+  grid-template-columns: minmax(0, 1fr) 58px 24px;
   gap: 6px;
   margin-left: calc(var(--label-w) + 6px);
 }
 .lines-head { color: var(--fg-dim); font-size: 11px; margin-top: 8px; }
 .line { margin-top: 4px; }
+.line .del {
+  width: 24px; height: 24px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  color: var(--fg-dim);
+  font-size: 13px;
+  line-height: 1;
+}
+.line .del:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
+.add-line {
+  display: block;
+  width: calc(100% - var(--label-w) - 6px);
+  margin: 6px 0 2px calc(var(--label-w) + 6px);
+  height: 24px;
+  background: transparent;
+  border: 1px dashed var(--border);
+  color: var(--fg-dim);
+  font-size: 11px;
+}
+.add-line:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); background: transparent; }
 
 /* Розділи */
 details {
@@ -189,7 +221,7 @@ details[open] > summary::before { transform: rotate(90deg); }
 
 .box {
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: var(--radius);
   padding: 2px 8px 6px 0;
   margin: 6px 0;
 }
@@ -204,7 +236,7 @@ details[open] > summary::before { transform: rotate(90deg); }
 .bg-preview {
   height: 34px;
   margin: 8px 0 2px calc(var(--label-w) + 6px);
-  border-radius: 5px;
+  border-radius: var(--radius);
   border: 1px solid var(--border);
 }
 
@@ -273,3 +305,33 @@ body.light {
 }
 .credit a:hover { text-decoration: underline; }
 .credit select { width: auto; height: 20px; font-size: 11px; padding: 0 4px; }
+
+/* ---------- Власний діалог (замість системних prompt / confirm) ---------- */
+.modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0,0,0,.45);
+  z-index: 100;
+  animation: fade .12s ease-out;
+}
+.modal-card {
+  width: 100%;
+  max-width: 280px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 12px 36px rgba(0,0,0,.5);
+  padding: 16px 16px 14px;
+  text-align: center;
+}
+.modal-logo { width: 38px; height: 38px; display: block; margin: 0 auto 8px; }
+.modal-title { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+.modal-text { color: var(--fg-dim); margin-bottom: 12px; word-wrap: break-word; }
+.modal-card input[type=text] { height: 28px; margin-bottom: 12px; text-align: left; }
+.modal-buttons { display: flex; gap: 8px; }
+.modal-buttons button { flex: 1; height: 28px; }
+@keyframes fade { from { opacity: 0; } }
